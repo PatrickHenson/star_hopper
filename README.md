@@ -11,9 +11,6 @@ are no lives and no game over. Keyboard only.
 | `Esc` | Pause (`R` start again, `Q` title screen) |
 | `M` | Mute |
 
-On the title screen, Left / Right chooses **Normal** (jet fuel refills on landing) or **Easy**
-(unlimited fuel).
-
 ## Run it
 
 ```

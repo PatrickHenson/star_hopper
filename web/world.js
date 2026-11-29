@@ -11,7 +11,7 @@ const World = (() => {
 
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-  function create(level, { easy = false } = {}) {
+  function create(level) {
     const player = { x: 0, y: 0, w: 28, h: 44, vx: 0, vy: 0, facing: 1, grounded: true,
       coyote: 0, buffer: 0, airTime: 0, fuel: FUEL_START, maxFuel: FUEL_START,
       jetting: false, floating: false, walking: false };
@@ -19,7 +19,7 @@ const World = (() => {
     Object.assign(player, checkpoint);
     const boxHome = { x: level.box.x * T + 1, y: 12 * T - 46 };
     return {
-      level, easy, player, checkpoint, time: 0, won: false, events: [], held: false,
+      level, player, checkpoint, time: 0, won: false, events: [], held: false,
       doors: level.doors.map(d => ({ ...d, open: false, slide: 0 })),
       box: { ...boxHome, w: 46, h: 46, vy: 0, home: boxHome, stuck: 0 },
       items: level.items.map(i => ({ ...i, taken: false })),
@@ -71,10 +71,10 @@ const World = (() => {
 
     p.jetting = p.floating = false;
     const wantsJet = input.jet && !p.grounded && p.airTime > JET_DELAY;
-    if (wantsJet && (w.easy || p.fuel > 0)) {
+    if (wantsJet && p.fuel > 0) {
       p.jetting = true;
       p.vy += (-JET_SPEED - p.vy) * Math.min(1, dt * JET_RESPONSE);
-      if (!w.easy) p.fuel = Math.max(0, p.fuel - dt);
+      p.fuel = Math.max(0, p.fuel - dt);
     } else {
       p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL);
       if (wantsJet && p.vy > FLOAT_FALL) { p.vy = FLOAT_FALL; p.floating = true; }

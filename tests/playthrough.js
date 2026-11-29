@@ -5,8 +5,8 @@ const World = require("../web/world.js");
 const level = require("../web/level.js");
 const { T } = World, DT = 1 / 120;
 
-function bot(easy) {
-  const w = World.create(level, { easy });
+function bot() {
+  const w = World.create(level);
   const log = [];
   const p = w.player;
   const cx = () => (p.x + p.w / 2) / T - 0.5;       // tile column the player is centred on
@@ -33,8 +33,8 @@ function bot(easy) {
   return { w, p, log, walk, fly, rest, run, cx, feet };
 }
 
-for (const easy of [false, true]) {
-  const { w, log, walk, fly, run, cx } = bot(easy);
+{
+  const { w, log, walk, fly, run, cx } = bot();
   walk(6.5);
   fly(11, 10);                      // hop over the small step
   walk(12);
@@ -78,12 +78,12 @@ for (const easy of [false, true]) {
   walk(94);
   walk(96);
   assert.ok(w.won, "rocket launches");
-  console.log(`PASS ${easy ? "easy" : "normal"}: level completed in ${w.time.toFixed(0)}s of play, ${w.stars}/${w.totalStars} stars`);
+  console.log(`PASS level completed in ${w.time.toFixed(0)}s of play, ${w.stars}/${w.totalStars} stars`);
 }
 
 // The box pops back home if pushed against the bump, and goo returns the player to a flag.
 {
-  const { w, p, log, walk, fly, run } = bot(true);
+  const { w, p, log, walk, fly, run } = bot();
   walk(6.5); fly(11, 10); walk(12); fly(18, 7); walk(20.5);
   run({ right: true }, () => log.includes("splash"), "fall in the goo");
   assert.ok(Math.abs(p.x - w.checkpoint.x) < 5, "back at the flag");

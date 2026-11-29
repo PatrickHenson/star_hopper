@@ -10,7 +10,6 @@ const KEYS = {
 };
 
 let screen = "title";       // title | intro | play | paused | win
-let easy = false;
 let world = null;
 let intro = "";             // the instructions, shown and read aloud before the level
 let cam = 0, clock = 0, winTime = 0;
@@ -24,7 +23,7 @@ function fit() {
 window.addEventListener("resize", fit);
 
 function start() {
-  world = World.create(Level1, { easy });
+  world = World.create(Level1);
   screen = "play"; cam = 0; winTime = 0;
 }
 function showIntro() { screen = "intro"; Sound.say("intro"); }
@@ -82,16 +81,10 @@ function drawTitle() {
   ctx.save(); ctx.translate(VIEW_W / 2, 320 + Math.sin(clock * 2) * 10); ctx.scale(3, 3);
   Art.spaceman(ctx, 0, 20, { t: clock, jetting: true, grounded: false });
   ctx.restore();
-  for (const [label, isEasy, x] of [["Normal", false, VIEW_W / 2 - 110], ["Easy", true, VIEW_W / 2 + 110]]) {
-    const on = easy === isEasy;
-    Art.box(ctx, x - 90, 438, 180, 56, 14, on ? "#e0252f" : "#241a45", on ? "#fff" : "#8878b8", 3);
-    text(label, x, 466, 28);
-  }
-  text(easy ? "Jet fuel never runs out" : "Jet fuel refills when you land", VIEW_W / 2, 520, 20, "#cfc4ff");
   keycap("←", 150, 590); keycap("→", 214, 590); text("walk", 182, 640, 20);
   keycap("space", VIEW_W / 2, 590, 190); text("jump  •  hold to fly", VIEW_W / 2, 640, 20);
   text("Press space to play", VIEW_W - 170, 590, 24, "#ffd93d");
-  text("← → choose  •  M " + (Sound.muted ? "unmute" : "mute"), VIEW_W - 170, 632, 17, "#cfc4ff");
+  text("M " + (Sound.muted ? "unmute" : "mute"), VIEW_W - 170, 632, 17, "#cfc4ff");
 }
 
 function drawIntro() {
@@ -135,7 +128,7 @@ function drawHud() {
   Art.box(ctx, 12, 84, width + 62, 34, 10, "rgba(15,10,40,.75)");
   text("JET", 38, 102, 16);
   Art.box(ctx, 64, 93, width, 16, 6, "#2a2050");
-  const level = world.easy ? 1 : p.fuel / p.maxFuel;
+  const level = p.fuel / p.maxFuel;
   if (level > 0.02) Art.box(ctx, 64, 93, width * level, 16, 6, level > 0.3 ? "#ff8c1a" : "#e0252f");
   text("Esc = pause", VIEW_W - 16, VIEW_H - 24, 18, "#cfc4ff", "right");
 }
@@ -167,9 +160,7 @@ window.addEventListener("keydown", e => {
   if (e.repeat) return;
   if (e.code === "KeyM") return Sound.setMuted(!Sound.muted);
   if (screen === "title") {
-    if (e.code === "ArrowLeft") easy = false;
-    else if (e.code === "ArrowRight") easy = true;
-    else if (e.code === "Space" || e.code === "Enter") showIntro();
+    if (e.code === "Space" || e.code === "Enter") showIntro();
   } else if (screen === "intro") {
     if (e.code === "Space" || e.code === "Enter") { held.clear(); start(); }
     else if (e.code === "Escape") toTitle();
