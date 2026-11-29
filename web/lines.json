@@ -1,0 +1,18 @@
+{
+  "title": "Star Hopper. Press space to play.",
+  "sign_start": "Hi, spaceman! Your rocket lost three parts. Use the arrow keys to walk.",
+  "sign_fly": "Press space to jump. Hold space to fly!",
+  "sign_goo": "Look out for green goo. Fly over it!",
+  "sign_button": "The door is shut. Fly up and find the red button.",
+  "sign_box": "Push the box onto the yellow pad.",
+  "sign_key": "This door is locked. Find the gold key.",
+  "sign_rocket": "Your rocket! Bring all three parts here.",
+  "part": "You found a rocket part!",
+  "door": "The door is open!",
+  "key": "You found the key!",
+  "fuel": "More jet fuel!",
+  "flag": "Flag saved.",
+  "splash": "Splash! Try again.",
+  "need_parts": "You still need more rocket parts.",
+  "win": "Blast off! Great job, spaceman!"
+}

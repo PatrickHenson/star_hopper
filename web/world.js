@@ -1,0 +1,201 @@
+// Game rules and physics, with no drawing, audio or DOM, so tests can play a level in Node.
+"use strict";
+
+const World = (() => {
+  const T = 48;                                   // tile size, px
+  const GRAVITY = 1500, MAX_FALL = 700, RUN = 260, PUSH = 120;
+  const JUMP = 560, BOUNCE = 720;
+  const JET_SPEED = 270, JET_RESPONSE = 9, JET_DELAY = 0.18, FLOAT_FALL = 90;
+  const FUEL_START = 1.3, FUEL_BONUS = 0.5, REFILL = 2.5;   // seconds; refill in tanks/second
+  const COYOTE = 0.1, BUFFER = 0.12;              // forgiving jump timing for small hands
+
+  const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+  function create(level, { easy = false } = {}) {
+    const player = { x: 0, y: 0, w: 28, h: 44, vx: 0, vy: 0, facing: 1, grounded: true,
+      coyote: 0, buffer: 0, airTime: 0, fuel: FUEL_START, maxFuel: FUEL_START,
+      jetting: false, floating: false, walking: false };
+    const checkpoint = { x: level.start.x * T + 10, y: level.start.y * T - player.h };
+    Object.assign(player, checkpoint);
+    const boxHome = { x: level.box.x * T + 1, y: 12 * T - 46 };
+    return {
+      level, easy, player, checkpoint, time: 0, won: false, events: [], held: false,
+      doors: level.doors.map(d => ({ ...d, open: false, slide: 0 })),
+      box: { ...boxHome, w: 46, h: 46, vy: 0, home: boxHome, stuck: 0 },
+      items: level.items.map(i => ({ ...i, taken: false })),
+      flags: level.flags.map(x => ({ x, raised: false })),
+      aliens: level.aliens.map(([a, b], n) => ({ x: a * T, min: a * T, max: b * T, y: 12 * T - 32,
+        w: 36, h: 32, dir: n % 2 ? -1 : 1, waving: false })),
+      boxDone: false, parts: 0, stars: 0, totalStars: level.items.filter(i => i.type === "star").length,
+      hasKey: false, buttonDown: false, sign: null, atRocket: false,
+    };
+  }
+
+  function solidTile(w, tx, ty) {
+    const { level } = w;
+    if (tx < 0 || tx >= level.W || ty < 0 || ty >= level.H) return true;
+    if (level.grid[ty][tx] === "#") return true;
+    return w.doors.some(d => !d.open && d.x === tx && ty >= d.y && ty < d.y + d.h);
+  }
+  // Move a body along one axis; stop flush against solid tiles. Returns true if blocked.
+  function moveAxis(w, b, axis, d) {
+    if (!d) return false;
+    b[axis] += d;
+    const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - 0.01) / T);
+    const y0 = Math.floor(b.y / T), y1 = Math.floor((b.y + b.h - 0.01) / T);
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (!solidTile(w, tx, ty)) continue;
+      const t = axis === "x" ? tx : ty, size = axis === "x" ? b.w : b.h;
+      b[axis] = d > 0 ? t * T - size : (t + 1) * T;
+      return true;
+    }
+    return false;
+  }
+
+  function movePlayer(w, input, dt) {
+    const p = w.player, box = w.box;
+    const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (dir) p.facing = dir;
+    p.walking = dir !== 0;
+    p.vx = dir * RUN;
+
+    if (input.jet && !w.held) p.buffer = BUFFER;
+    w.held = input.jet;
+    p.coyote = p.grounded ? COYOTE : p.coyote - dt;
+    p.buffer -= dt;
+    if (p.buffer > 0 && p.coyote > 0) {
+      p.vy = -JUMP; p.buffer = 0; p.coyote = 0; p.airTime = 0; p.grounded = false;
+      w.events.push("jump");
+    }
+    p.airTime = p.grounded ? 0 : p.airTime + dt;
+
+    p.jetting = p.floating = false;
+    const wantsJet = input.jet && !p.grounded && p.airTime > JET_DELAY;
+    if (wantsJet && (w.easy || p.fuel > 0)) {
+      p.jetting = true;
+      p.vy += (-JET_SPEED - p.vy) * Math.min(1, dt * JET_RESPONSE);
+      if (!w.easy) p.fuel = Math.max(0, p.fuel - dt);
+    } else {
+      p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL);
+      if (wantsJet && p.vy > FLOAT_FALL) { p.vy = FLOAT_FALL; p.floating = true; }
+    }
+
+    // sideways, pushing the box when walking into it
+    let dx = p.vx * dt;
+    if (dx && !w.boxDone && overlap({ ...p, x: p.x + dx }, box)) {
+      if (p.grounded) {
+        const push = Math.sign(dx) * PUSH * dt;
+        moveAxis(w, box, "x", push);
+      }
+      p.x = dx > 0 ? box.x - p.w : box.x + box.w;
+      dx = 0;
+    }
+    moveAxis(w, p, "x", dx);
+
+    // up and down, landing on the box as well as on tiles
+    const feet = p.y + p.h;
+    let landed = false;
+    if (moveAxis(w, p, "y", p.vy * dt)) { landed = p.vy > 0; p.vy = 0; }
+    if (!w.boxDone && overlap(p, box)) {
+      if (feet <= box.y + 1) { p.y = box.y - p.h; landed = true; }
+      else p.y = box.y + box.h;
+      p.vy = 0;
+    }
+    p.grounded = landed;
+    if (landed) p.fuel = Math.min(p.maxFuel, p.fuel + p.maxFuel * REFILL * dt);
+  }
+
+  function moveBox(w, dt) {
+    const b = w.box;
+    if (w.boxDone) return;                        // it has sunk into the pad
+    b.vy = Math.min(b.vy + GRAVITY * dt, MAX_FALL);
+    if (moveAxis(w, b, "y", b.vy * dt)) b.vy = 0;
+    // pushed hard against the bump: pop back to the start so the puzzle can't get stuck
+    b.stuck = b.x <= w.level.box.minX * T + 0.5 ? b.stuck + dt : 0;
+    if (b.stuck > 1 && !overlap(w.player, { ...b.home, w: b.w, h: b.h })) {
+      Object.assign(b, b.home); b.stuck = 0; w.events.push("poof");
+    }
+  }
+
+  function openDoor(w, id) {
+    const d = w.doors.find(x => x.id === id);
+    if (d.open) return;
+    d.open = true; w.events.push("door");
+  }
+
+  function interact(w, dt) {
+    const p = w.player, L = w.level;
+    const cx = p.x + p.w / 2;
+
+    for (const d of w.doors) if (d.open) d.slide = Math.min(1, d.slide + dt * 1.5);
+
+    for (const a of w.aliens) {
+      const near = Math.abs(a.x + a.w / 2 - cx) < 70 && Math.abs(a.y - p.y) < 60;
+      a.waving = near;
+      if (p.vy > 0 && overlap(p, a) && p.y + p.h < a.y + 20) {
+        p.vy = -BOUNCE; p.airTime = 0; p.grounded = false; w.events.push("bounce");
+      } else if (!near) {
+        a.x += a.dir * 45 * dt;
+        if (a.x < a.min || a.x > a.max) { a.dir *= -1; a.x = Math.max(a.min, Math.min(a.max, a.x)); }
+      }
+    }
+
+    for (const item of w.items) {
+      if (item.taken || !overlap(p, { x: item.x * T + 8, y: item.y * T + 8, w: 32, h: 32 })) continue;
+      item.taken = true;
+      if (item.type === "star") w.stars++;
+      if (item.type === "part") w.parts++;
+      if (item.type === "key") w.hasKey = true;
+      if (item.type === "fuel") { p.maxFuel += FUEL_BONUS; p.fuel = p.maxFuel; }
+      w.events.push(item.type);
+    }
+
+    const button = { x: L.button.x * T + 6, y: L.button.y * T + 24, w: 36, h: 24 };
+    if (!w.buttonDown && overlap(p, button)) { w.buttonDown = true; openDoor(w, "button"); }
+
+    const padCentre = L.pad.x * T + T / 2;
+    if (!w.boxDone && Math.abs(w.box.x + w.box.w / 2 - padCentre) < 18) {
+      w.boxDone = true; w.box.x = padCentre - w.box.w / 2;
+      openDoor(w, "box");
+    }
+
+    const locked = w.doors.find(d => d.id === "key");
+    if (w.hasKey && Math.abs(cx - (locked.x * T + T / 2)) < 80) openDoor(w, "key");
+
+    for (const f of w.flags) {
+      if (f.raised || Math.abs(cx - (f.x * T + T / 2)) > 30 || !p.grounded) continue;
+      f.raised = true;
+      w.checkpoint = { x: f.x * T + 10, y: p.y };
+      w.events.push("flag");
+    }
+
+    const sign = L.signs.find(s => Math.abs(cx - (s.x * T + T / 2)) < 60 && p.y + p.h > 9 * T);
+    const id = sign ? sign.id : null;
+    if (id && id !== w.sign) w.events.push(id);
+    w.sign = id;
+
+    const atRocket = cx > (L.rocket.x - 0.5) * T && p.y + p.h > 9 * T;
+    if (atRocket && w.parts === 3) { w.won = true; w.events.push("win"); }
+    else if (atRocket && !w.atRocket) w.events.push("need_parts");
+    w.atRocket = atRocket;
+
+    const row = Math.floor((p.y + p.h - 14) / T), col = Math.floor(cx / T);
+    if (L.grid[row] && L.grid[row][col] === "g") {
+      Object.assign(p, w.checkpoint, { vx: 0, vy: 0, fuel: p.maxFuel, grounded: true });
+      w.events.push("splash");
+    }
+  }
+
+  // Advance by dt seconds. input = {left, right, jet}. New events are appended to w.events.
+  function step(w, input, dt) {
+    if (w.won) return;
+    w.time += dt;
+    moveBox(w, dt);
+    movePlayer(w, input, dt);
+    interact(w, dt);
+  }
+
+  return { T, create, step };
+})();
+
+if (typeof module !== "undefined") module.exports = World;

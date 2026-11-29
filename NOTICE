@@ -1,0 +1,12 @@
+Star Hopper
+Copyright 2026 Patrick Henson
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+No third-party code or art is included in this repository. Characters, level, artwork and sound
+effects are original.
+
+Build-time tools (not distributed with the game):
+  - piper-tts (the `piper` CLI), GPL-3.0-or-later: run as a separate program to generate speech
+  - Piper voice model "en_US-amy-medium" (rhasspy/piper-voices), MIT
+  - ffmpeg: encodes the generated speech
