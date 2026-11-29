@@ -37,7 +37,7 @@ const input = () => {
 function handleEvents() {
   for (const e of world.events.splice(0)) {
     Sound.play(e);
-    if (e === "win") { screen = "win"; Sound.jet(false); }
+    if (e === "win") { screen = "win"; Sound.jet(false); Sound.say("win"); }
   }
 }
 
@@ -50,10 +50,7 @@ function update(dt) {
     const target = world.player.x - VIEW_W * 0.42;
     const limit = Level1.W * World.T - VIEW_W;
     cam += (Math.max(0, Math.min(limit, target)) - cam) * Math.min(1, dt * 6);
-  } else if (screen === "win") {
-    if (winTime <= LAUNCH_TIME && winTime + dt > LAUNCH_TIME) Sound.say("win");
-    winTime += dt;
-  }
+  } else if (screen === "win") winTime += dt;
 }
 
 // ---------------------------------------------------------------- drawing
