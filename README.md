@@ -12,6 +12,9 @@ over. Keyboard only.
 | `Esc` | Pause (`R` start again, `Q` title screen) |
 | `M` | Mute |
 
+Play it on the home lab at `http://games.home.arpa/star_hopper/`. Deployment is handled by
+`home_lab/games/deploy.sh`, which copies `web/` (run `build_audio.py` first).
+
 ## Run it
 
 ```
