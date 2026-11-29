@@ -11,7 +11,7 @@ const KEYS = {
 
 let screen = "title";       // title | intro | play | paused | win
 let world = null;
-let intro = "";             // the instructions, shown and read aloud before the level
+let lines = {};             // the two messages shown and read aloud: instructions and congratulations
 let cam = 0, clock = 0, winTime = 0;
 const held = new Set();     // physical keys currently down
 
@@ -50,7 +50,10 @@ function update(dt) {
     const target = world.player.x - VIEW_W * 0.42;
     const limit = Level1.W * World.T - VIEW_W;
     cam += (Math.max(0, Math.min(limit, target)) - cam) * Math.min(1, dt * 6);
-  } else if (screen === "win") winTime += dt;
+  } else if (screen === "win") {
+    if (winTime <= LAUNCH_TIME && winTime + dt > LAUNCH_TIME) Sound.say("win");
+    winTime += dt;
+  }
 }
 
 // ---------------------------------------------------------------- drawing
@@ -90,7 +93,7 @@ function drawTitle() {
 function drawIntro() {
   Art.background(ctx, -1700, clock, VIEW_W, VIEW_H);
   ctx.font = "bold 40px system-ui, sans-serif";
-  wrap(intro, 720).forEach((row, i) => text(row, VIEW_W / 2, 230 + i * 56, 40));
+  wrap(lines.intro || "", 720).forEach((row, i) => text(row, VIEW_W / 2, 230 + i * 56, 40));
   // the same goal in pictures, for children who can't read yet
   for (let i = 0; i < 3; i++) Art.part(ctx, 190 + i * 50, 400);
   text("→", 372, 400, 44, "#ffd93d");
@@ -146,7 +149,7 @@ function draw() {
   if (screen !== "win") drawHud();
   if (screen === "paused") panel("Paused", [["Space — keep playing", "#ffd93d"], ["R — start again"], ["Q — title screen"]]);
   if (screen === "win" && winTime > LAUNCH_TIME) {
-    panel("You did it!", [["Stars: " + world.stars + " of " + world.totalStars, "#ffd93d"],
+    panel("Congratulations, explorer!", [["You did it!"], ["Stars: " + world.stars + " of " + world.totalStars, "#ffd93d"],
       ["Space — play again"], ["Esc — title screen"]]);
   }
 }
@@ -189,7 +192,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-fetch("lines.json").then(r => r.json()).then(d => { intro = d.intro; })
+fetch("lines.json").then(r => r.json()).then(d => { lines = d; })
   .catch(err => console.error("could not load lines.json:", err));
 fit();
 requestAnimationFrame(frame);

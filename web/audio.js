@@ -44,6 +44,7 @@ const Sound = (() => {
     fuel: () => notes([392, 523, 659], 0.07, { type: "triangle", gain: 0.25 }),
     flag: () => notes([659, 880], 0.1, { type: "triangle", gain: 0.25 }),
     door: () => tone(90, 220, 0.6, { type: "sawtooth" }),
+    nudge: () => tone(330, 180, 0.18, { type: "sine", gain: 0.3 }),
     poof: () => tone(500, 120, 0.3, { type: "triangle", gain: 0.2 }),
     splash: () => tone(400, 60, 0.5, { type: "sine", gain: 0.3 }),
     win: () => notes([523, 659, 784, 1047, 784, 1047], 0.16, { gain: 0.15 }),

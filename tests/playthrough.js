@@ -93,3 +93,29 @@ function bot() {
   assert.strictEqual(w.box.x, w.box.home.x);
   console.log("PASS goo checkpoint and box reset");
 }
+
+// An alien shoves the player back gently, and no alien can shove them into the goo.
+{
+  const { w, p, log, run } = bot();
+  const alien = w.aliens[2];                         // open floor on both sides
+  Object.assign(p, { x: alien.x - 80, y: 12 * T - p.h });
+  run({ right: true }, () => log.includes("nudge"), "walk into an alien", 4);
+  const hit = p.x;
+  run({}, () => p.grounded && !p.nudge, "settle", 3);
+  const pushed = (hit - p.x) / T;
+  assert.ok(pushed > 0.8 && pushed < 2, `pushed back ${pushed.toFixed(1)} tiles`);
+
+  for (let delay = 0; delay < 8; delay += 0.25) {      // meet every alien at many points of its walk
+    for (let n = 0; n < w.aliens.length; n++) {
+      const s = bot();
+      for (let t = 0; t < delay; t += DT) World.step(s.w, {}, DT);
+      const a = s.w.aliens[n];
+      for (const side of [-1, 1]) {
+        Object.assign(s.p, { x: a.x + side * 25, y: 12 * T - s.p.h, vy: 0, nudge: 0, grounded: true });
+        for (let t = 0; t < 1.5; t += DT) World.step(s.w, {}, DT);
+        assert.ok(!s.w.events.includes("splash"), `alien ${n} pushed the player into the goo`);
+      }
+    }
+  }
+  console.log(`PASS alien nudge: ${pushed.toFixed(1)} tiles back, never into the goo`);
+}

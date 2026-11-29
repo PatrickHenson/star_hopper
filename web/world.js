@@ -8,13 +8,14 @@ const World = (() => {
   const JET_SPEED = 270, JET_RESPONSE = 9, JET_DELAY = 0.18, FLOAT_FALL = 90;
   const FUEL_START = 1.3, FUEL_BONUS = 0.5, REFILL = 2.5;   // seconds; refill in tanks/second
   const COYOTE = 0.1, BUFFER = 0.12;              // forgiving jump timing for small hands
+  const NUDGE = 450, NUDGE_FADE = 6, NUDGE_HOP = 220;  // an alien's friendly shove: about 1.5 tiles
 
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
   function create(level) {
     const player = { x: 0, y: 0, w: 28, h: 44, vx: 0, vy: 0, facing: 1, grounded: true,
       coyote: 0, buffer: 0, airTime: 0, fuel: FUEL_START, maxFuel: FUEL_START,
-      jetting: false, floating: false, walking: false };
+      jetting: false, floating: false, walking: false, nudge: 0 };
     const checkpoint = { x: level.start.x * T + 10, y: level.start.y * T - player.h };
     Object.assign(player, checkpoint);
     const boxHome = { x: level.box.x * T + 1, y: 12 * T - 46 };
@@ -57,7 +58,9 @@ const World = (() => {
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     if (dir) p.facing = dir;
     p.walking = dir !== 0;
-    p.vx = dir * RUN;
+    p.vx = dir * RUN + p.nudge;
+    p.nudge *= Math.exp(-NUDGE_FADE * dt);
+    if (Math.abs(p.nudge) < 5) p.nudge = 0;
 
     if (input.jet && !w.held) p.buffer = BUFFER;
     w.held = input.jet;
@@ -134,10 +137,15 @@ const World = (() => {
       a.waving = near;
       if (p.vy > 0 && overlap(p, a) && p.y + p.h < a.y + 20) {
         p.vy = -BOUNCE; p.airTime = 0; p.grounded = false; w.events.push("bounce");
-      } else if (!near) {
-        a.x += a.dir * 45 * dt;
-        if (a.x < a.min || a.x > a.max) { a.dir *= -1; a.x = Math.max(a.min, Math.min(a.max, a.x)); }
+      } else if (!p.nudge && overlap(p, a)) {
+        const away = cx < a.x + a.w / 2 ? -1 : 1;
+        p.nudge = away * NUDGE;
+        if (p.grounded) { p.vy = -NUDGE_HOP; p.grounded = false; p.airTime = 0; }
+        a.dir = -away;                               // the alien steps back too
+        w.events.push("nudge");
       }
+      a.x += a.dir * 45 * dt;
+      if (a.x < a.min || a.x > a.max) { a.dir *= -1; a.x = Math.max(a.min, Math.min(a.max, a.x)); }
     }
 
     for (const item of w.items) {
@@ -174,7 +182,7 @@ const World = (() => {
 
     const row = Math.floor((p.y + p.h - 14) / T), col = Math.floor(cx / T);
     if (L.grid[row] && L.grid[row][col] === "g") {
-      Object.assign(p, w.checkpoint, { vx: 0, vy: 0, fuel: p.maxFuel, grounded: true });
+      Object.assign(p, w.checkpoint, { vx: 0, vy: 0, nudge: 0, fuel: p.maxFuel, grounded: true });
       w.events.push("splash");
     }
   }

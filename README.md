@@ -1,7 +1,7 @@
 # Star Hopper
 
 A gentle 2D platformer for ages 5+. A spaceman in red and black walks, jumps and flies a jetpack
-across an alien world, solves simple puzzles and collects three rocket parts to blast off. There
+across an alien world, solves simple puzzles and collects three rocket parts to blast off. Friendly aliens give a gentle nudge backwards if bumped into. There
 are no lives and no game over. Keyboard only.
 
 | Key | Action |
