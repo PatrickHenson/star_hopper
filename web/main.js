@@ -97,7 +97,7 @@ function drawTitle() {
 function drawIntro() {
   Art.background(ctx, -1700, clock, VIEW_W, VIEW_H);
   ctx.font = "bold 40px system-ui, sans-serif";
-  wrap(intro, 720).forEach((row, i) => text(row, VIEW_W / 2, 170 + i * 56, 40));
+  wrap(intro, 720).forEach((row, i) => text(row, VIEW_W / 2, 230 + i * 56, 40));
   // the same goal in pictures, for children who can't read yet
   for (let i = 0; i < 3; i++) Art.part(ctx, 190 + i * 50, 400);
   text("→", 372, 400, 44, "#ffd93d");
