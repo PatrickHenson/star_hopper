@@ -177,14 +177,6 @@ const Art = (() => {
       poly(ctx, f.raised ? RED : "#777790", [[x + 2, y], [x + 32, y + 10], [x + 2, y + 20]]);
     }
 
-    for (const s of L.signs) {
-      const x = s.x * T + T / 2;
-      box(ctx, x - 3, floor - 34, 6, 34, 2, "#6b431f");
-      box(ctx, x - 20, floor - 62, 40, 30, 5, "#e8c48a", "#6b431f", 3);
-      ctx.fillStyle = "#6b431f"; ctx.font = "bold 24px system-ui, sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("?", x, floor - 46);
-    }
-
     for (const i of w.items) {
       if (i.taken) continue;
       ITEMS[i.type](ctx, (i.x + 0.5) * T, (i.y + 0.5) * T + Math.sin(t * 3 + i.x) * 4);

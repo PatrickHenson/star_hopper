@@ -45,11 +45,6 @@ const Level1 = (() => {
     pad: { x: 73 },
     rocket: { x: 96 },
     flags: [20, 36, 58, 76],
-    signs: [
-      { x: 5, id: "sign_start" }, { x: 11, id: "sign_fly" }, { x: 18, id: "sign_goo" },
-      { x: 42, id: "sign_button" }, { x: 62, id: "sign_box" }, { x: 78, id: "sign_key" },
-      { x: 93, id: "sign_rocket" },
-    ],
     aliens: [[10, 13], [36, 40], [50, 54], [75, 78], [91, 93]],
     items: [
       ...items("part", [[30, 7], [67, 4], [89, 8]]),

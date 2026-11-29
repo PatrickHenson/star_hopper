@@ -9,11 +9,11 @@ const KEYS = {
   Space: "jet", ArrowUp: "jet", KeyW: "jet",
 };
 
-let screen = "title";       // title | play | paused | win
+let screen = "title";       // title | intro | play | paused | win
 let easy = false;
 let world = null;
-let lines = {};             // spoken and on-screen text, by id
-let cam = 0, clock = 0, winTime = 0, toast = null, titleSpoken = false;
+let intro = "";             // the instructions, shown and read aloud before the level
+let cam = 0, clock = 0, winTime = 0;
 const held = new Set();     // physical keys currently down
 
 function fit() {
@@ -25,8 +25,9 @@ window.addEventListener("resize", fit);
 
 function start() {
   world = World.create(Level1, { easy });
-  screen = "play"; cam = 0; winTime = 0; toast = null;
+  screen = "play"; cam = 0; winTime = 0;
 }
+function showIntro() { screen = "intro"; Sound.say("intro"); }
 function toTitle() { screen = "title"; world = null; Sound.jet(false); }
 
 const input = () => {
@@ -37,10 +38,6 @@ const input = () => {
 function handleEvents() {
   for (const e of world.events.splice(0)) {
     Sound.play(e);
-    if (lines[e]) {
-      Sound.say(e);
-      toast = { text: lines[e], until: clock + 4 };
-    }
     if (e === "win") { screen = "win"; Sound.jet(false); }
   }
 }
@@ -97,6 +94,19 @@ function drawTitle() {
   text("← → choose  •  M " + (Sound.muted ? "unmute" : "mute"), VIEW_W - 170, 632, 17, "#cfc4ff");
 }
 
+function drawIntro() {
+  Art.background(ctx, -1700, clock, VIEW_W, VIEW_H);
+  ctx.font = "bold 40px system-ui, sans-serif";
+  wrap(intro, 720).forEach((row, i) => text(row, VIEW_W / 2, 170 + i * 56, 40));
+  // the same goal in pictures, for children who can't read yet
+  for (let i = 0; i < 3; i++) Art.part(ctx, 190 + i * 50, 400);
+  text("→", 372, 400, 44, "#ffd93d");
+  Art.key(ctx, 450, 400);
+  text("→", 530, 400, 44, "#ffd93d");
+  Art.rocket(ctx, 660, 485, { ready: 3 });
+  text("Press space to start", VIEW_W / 2, 580, 28, "#ffd93d");
+}
+
 function drawWorld() {
   const p = world.player, launching = screen === "win";
   const view = Math.round(cam);
@@ -128,16 +138,6 @@ function drawHud() {
   const level = world.easy ? 1 : p.fuel / p.maxFuel;
   if (level > 0.02) Art.box(ctx, 64, 93, width * level, 16, 6, level > 0.3 ? "#ff8c1a" : "#e0252f");
   text("Esc = pause", VIEW_W - 16, VIEW_H - 24, 18, "#cfc4ff", "right");
-
-  const message = toast && clock < toast.until ? toast.text : world.sign ? lines[world.sign] : null;
-  if (message) {
-    ctx.font = "bold 24px system-ui, sans-serif";
-    const rows = wrap(message, 520);
-    const h = rows.length * 32 + 20;
-    Art.box(ctx, 340, 12, 560 - 40, h, 14, "rgba(255,250,235,.95)", "#6b431f", 3);
-    ctx.fillStyle = "#2a1a45"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    rows.forEach((row, i) => { ctx.font = "bold 22px system-ui, sans-serif"; ctx.fillText(row, 600, 38 + i * 32); });
-  }
 }
 
 function panel(title, rows) {
@@ -148,6 +148,7 @@ function panel(title, rows) {
 
 function draw() {
   if (screen === "title") return drawTitle();
+  if (screen === "intro") return drawIntro();
   drawWorld();
   if (screen !== "win") drawHud();
   if (screen === "paused") panel("Paused", [["Space — keep playing", "#ffd93d"], ["R — start again"], ["Q — title screen"]]);
@@ -166,11 +167,12 @@ window.addEventListener("keydown", e => {
   if (e.repeat) return;
   if (e.code === "KeyM") return Sound.setMuted(!Sound.muted);
   if (screen === "title") {
-    // The first key press only unlocks audio and reads the title; browsers require it.
-    if (!titleSpoken) { titleSpoken = true; Sound.say("title"); return; }
     if (e.code === "ArrowLeft") easy = false;
     else if (e.code === "ArrowRight") easy = true;
-    else if (e.code === "Space" || e.code === "Enter") { held.clear(); start(); }
+    else if (e.code === "Space" || e.code === "Enter") showIntro();
+  } else if (screen === "intro") {
+    if (e.code === "Space" || e.code === "Enter") { held.clear(); start(); }
+    else if (e.code === "Escape") toTitle();
   } else if (screen === "play") {
     if (e.code === "Escape") { screen = "paused"; Sound.jet(false); }
   } else if (screen === "paused") {
@@ -196,7 +198,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-fetch("lines.json").then(r => r.json()).then(d => { lines = d; })
+fetch("lines.json").then(r => r.json()).then(d => { intro = d.intro; })
   .catch(err => console.error("could not load lines.json:", err));
 fit();
 requestAnimationFrame(frame);

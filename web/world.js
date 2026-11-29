@@ -27,7 +27,7 @@ const World = (() => {
       aliens: level.aliens.map(([a, b], n) => ({ x: a * T, min: a * T, max: b * T, y: 12 * T - 32,
         w: 36, h: 32, dir: n % 2 ? -1 : 1, waving: false })),
       boxDone: false, parts: 0, stars: 0, totalStars: level.items.filter(i => i.type === "star").length,
-      hasKey: false, buttonDown: false, sign: null, atRocket: false,
+      hasKey: false, buttonDown: false,
     };
   }
 
@@ -169,15 +169,8 @@ const World = (() => {
       w.events.push("flag");
     }
 
-    const sign = L.signs.find(s => Math.abs(cx - (s.x * T + T / 2)) < 60 && p.y + p.h > 9 * T);
-    const id = sign ? sign.id : null;
-    if (id && id !== w.sign) w.events.push(id);
-    w.sign = id;
-
     const atRocket = cx > (L.rocket.x - 0.5) * T && p.y + p.h > 9 * T;
     if (atRocket && w.parts === 3) { w.won = true; w.events.push("win"); }
-    else if (atRocket && !w.atRocket) w.events.push("need_parts");
-    w.atRocket = atRocket;
 
     const row = Math.floor((p.y + p.h - 14) / T), col = Math.floor(cx / T);
     if (L.grid[row] && L.grid[row][col] === "g") {

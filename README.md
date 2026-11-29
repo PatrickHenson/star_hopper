@@ -17,11 +17,11 @@ On the title screen, Left / Right chooses **Normal** (jet fuel refills on landin
 ## Run it
 
 ```
-python3 build_audio.py                       # once: spoken lines (needs Piper and ffmpeg)
+python3 build_audio.py                       # once: spoken instructions (needs Piper and ffmpeg)
 python3 -m http.server 8766 --directory web  # then open http://localhost:8766
 ```
 
-The game also runs without the audio step; signs are then shown but not read aloud.
+The game also runs without the audio step; the instructions are then shown but not read aloud.
 
 ## Test
 

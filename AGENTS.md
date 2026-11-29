@@ -7,6 +7,7 @@ Star Hopper is a static browser platformer for children aged 5+, to be hosted at
 ## Design rules
 - Keyboard only. Gentle exploring and simple puzzles; pure fun, no lives, no game over, no violence.
 - Puzzles must never be able to get stuck.
+- Keep words to a minimum: short, natural instructions once at the start, no narration during play.
 - The hero is an original spaceman in red and black. Don't copy characters, art, music or levels
   from other games.
 
@@ -21,7 +22,7 @@ Star Hopper is a static browser platformer for children aged 5+, to be hosted at
 ## Layout
 - `web/level.js` — level data; `web/world.js` — rules and physics (no DOM, runs in Node)
 - `web/art.js` — drawing; `web/audio.js` — sound; `web/main.js` — screens, input, HUD
-- `web/lines.json` — every spoken and sign line
+- `web/lines.json` — the instructions shown and read before the level
 
 ## Code Quality
 - Reuse before duplicating; keep refactors and features in separate commits; no dead code;
