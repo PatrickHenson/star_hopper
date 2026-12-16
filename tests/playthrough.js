@@ -3,35 +3,8 @@
 const assert = require("node:assert");
 const World = require("../web/world.js");
 const level = require("../web/level.js")[0];
-const { T } = World, DT = 1 / 120;
-
-function bot() {
-  const w = World.create(level);
-  const log = [];
-  const p = w.player;
-  const cx = () => (p.x + p.w / 2) / T - 0.5;       // tile column the player is centred on
-  const feet = () => (p.y + p.h) / T;
-  function run(input, until, what, limit = 8) {
-    for (let t = 0; t < limit; t += DT) {
-      if (until()) return;
-      World.step(w, typeof input === "function" ? input() : input, DT);
-      log.push(...w.events.splice(0));
-    }
-    assert.fail(`${what}: stuck at column ${cx().toFixed(1)}, feet row ${feet().toFixed(1)}`);
-  }
-  const toward = x => ({ left: x < cx() - 0.08, right: x > cx() + 0.08 });
-  const rest = () => run({}, () => p.grounded, "land");
-  const walk = x => run(() => toward(x), () => Math.abs(cx() - x) < 0.15 || w.won, `walk to ${x}`, 20);
-  // take off, climb until the feet are above `row`, then cruise to column x and land
-  function fly(x, row) {
-    run({}, () => p.grounded, "ready");
-    World.step(w, {}, DT);
-    run({ jet: true }, () => feet() <= row, `climb to row ${row}`);
-    run(() => ({ ...toward(x), jet: feet() > row - 0.2 }), () => Math.abs(cx() - x) < 0.2, `fly to ${x}`);
-    rest();
-  }
-  return { w, p, log, walk, fly, rest, run, cx, feet };
-}
+const { bot: makeBot, T, DT } = require("./bot.js");
+const bot = () => makeBot(level);
 
 {
   const { w, log, walk, fly, run, cx } = bot();

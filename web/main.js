@@ -12,9 +12,8 @@ const KEYS = {
 const SAVE_KEY = "starHopper.level";
 let screen = "title";       // title | intro | card | play | paused | win
 let world = null, levelNo = 0;
-let lines = {};             // every message shown and read aloud, by id (lines.json)
+let lines = {};             // every message shown, by id: the spoken ones (lines.json) and the signs (signs.json)
 let camX = 0, camY = 0, clock = 0, winTime = 0;
-let spoken = new Set();     // sign ids already read aloud in this level
 const held = new Set();     // physical keys currently down
 
 function fit() {
@@ -43,12 +42,11 @@ function cameraTarget() {
 }
 function start() {
   world = World.create(level());
-  spoken = new Set();
   screen = "play"; winTime = 0;
   ({ x: camX, y: camY } = cameraTarget());
 }
 function showIntro() { screen = "intro"; Sound.say("intro"); }
-function showCard() { screen = "card"; save(levelNo); Sound.say(level().goal); }
+function showCard() { screen = "card"; save(levelNo); }
 function toTitle() { screen = "title"; world = null; Sound.jet(false); }
 function play() { levelNo = saved(); if (levelNo) showCard(); else showIntro(); }
 function nextLevel() {
@@ -69,8 +67,6 @@ function handleEvents() {
       save(lastLevel() ? 0 : levelNo + 1);
     }
   }
-  const id = world.sign;
-  if (id && !spoken.has(id)) { spoken.add(id); Sound.say(id); }
 }
 
 function update(dt) {
@@ -263,7 +259,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-fetch("lines.json").then(r => r.json()).then(d => { lines = d; })
-  .catch(err => console.error("could not load lines.json:", err));
+Promise.all(["lines.json", "signs.json"].map(f => fetch(f).then(r => r.json())))
+  .then(all => { lines = Object.assign({}, ...all); })
+  .catch(err => console.error("could not load the messages:", err));
 fit();
 requestAnimationFrame(frame);
