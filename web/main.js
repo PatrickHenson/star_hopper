@@ -9,10 +9,11 @@ const KEYS = {
   Space: "jet", ArrowUp: "jet", KeyW: "jet",
 };
 
-let screen = "title";       // title | intro | play | paused | win
-let world = null;
-let lines = {};             // the two messages shown and read aloud: instructions and congratulations
-let cam = 0, clock = 0, winTime = 0;
+const SAVE_KEY = "starHopper.level";
+let screen = "title";       // title | intro | card | play | paused | win
+let world = null, levelNo = 0;
+let lines = {};             // every message shown, by id: the spoken ones (lines.json) and the signs (signs.json)
+let camX = 0, camY = 0, clock = 0, winTime = 0;
 const held = new Set();     // physical keys currently down
 
 function fit() {
@@ -22,12 +23,36 @@ function fit() {
 }
 window.addEventListener("resize", fit);
 
+const level = () => Levels[levelNo];
+const lastLevel = () => levelNo === Levels.length - 1;
+function save(n) {
+  try { localStorage.setItem(SAVE_KEY, String(n)); } catch (err) { console.warn("progress not saved:", err); }
+}
+function saved() {
+  try { return Math.min(Levels.length - 1, Math.max(0, Number(localStorage.getItem(SAVE_KEY)) || 0)); }
+  catch (err) { console.warn("progress not loaded:", err); return 0; }
+}
+
+function cameraTarget() {
+  const p = world.player, L = level();
+  return {
+    x: Math.max(0, Math.min(L.W * World.T - VIEW_W, p.x - VIEW_W * 0.42)),
+    y: Math.max(0, Math.min(L.H * World.T - VIEW_H, p.y - VIEW_H * 0.55)),
+  };
+}
 function start() {
-  world = World.create(Level1);
-  screen = "play"; cam = 0; winTime = 0;
+  world = World.create(level());
+  screen = "play"; winTime = 0;
+  ({ x: camX, y: camY } = cameraTarget());
 }
 function showIntro() { screen = "intro"; Sound.say("intro"); }
+function showCard() { screen = "card"; save(levelNo); }
 function toTitle() { screen = "title"; world = null; Sound.jet(false); }
+function play() { levelNo = saved(); if (levelNo) showCard(); else showIntro(); }
+function nextLevel() {
+  if (lastLevel()) { levelNo = 0; save(0); toTitle(); return; }
+  levelNo++; showCard();
+}
 
 const input = () => {
   const on = new Set([...held].map(code => KEYS[code]));
@@ -37,7 +62,10 @@ const input = () => {
 function handleEvents() {
   for (const e of world.events.splice(0)) {
     Sound.play(e);
-    if (e === "win") { screen = "win"; Sound.jet(false); Sound.say("win"); }
+    if (e === "win") {
+      screen = "win"; Sound.jet(false); Sound.say("win");
+      save(lastLevel() ? 0 : levelNo + 1);
+    }
   }
 }
 
@@ -47,9 +75,9 @@ function update(dt) {
     World.step(world, input(), dt);
     Sound.jet(world.player.jetting);
     handleEvents();
-    const target = world.player.x - VIEW_W * 0.42;
-    const limit = Level1.W * World.T - VIEW_W;
-    cam += (Math.max(0, Math.min(limit, target)) - cam) * Math.min(1, dt * 6);
+    const target = cameraTarget(), ease = Math.min(1, dt * 6);
+    camX += (target.x - camX) * ease;
+    camY += (target.y - camY) * ease;
   } else if (screen === "win") winTime += dt;
 }
 
@@ -75,20 +103,24 @@ function wrap(str, maxWidth) {
   return out;
 }
 
+function backdrop(theme = Levels[0].theme) { Art.background(ctx, -1700, 0, clock, VIEW_W, VIEW_H, theme); }  // planet clear of the text
+
 function drawTitle() {
-  Art.background(ctx, -1700, clock, VIEW_W, VIEW_H);   // planet clear of the title
+  backdrop();
   text("STAR HOPPER", VIEW_W / 2, 100, 72, "#ff4550");
   ctx.save(); ctx.translate(VIEW_W / 2, 320 + Math.sin(clock * 2) * 10); ctx.scale(3, 3);
   Art.spaceman(ctx, 0, 20, { t: clock, jetting: true, grounded: false });
   ctx.restore();
   keycap("←", 150, 590); keycap("→", 214, 590); text("walk", 182, 640, 20);
   keycap("space", VIEW_W / 2, 590, 190); text("jump  •  hold to fly", VIEW_W / 2, 640, 20);
-  text("Press space to play", VIEW_W - 170, 590, 24, "#ffd93d");
-  text("M " + (Sound.muted ? "unmute" : "mute"), VIEW_W - 170, 632, 17, "#cfc4ff");
+  const n = saved();
+  text(n ? "Space: play level " + (n + 1) : "Press space to play", VIEW_W - 170, 590, 24, "#ffd93d");
+  if (n) text("N: start over", VIEW_W - 170, 624, 17, "#cfc4ff");
+  text("M " + (Sound.muted ? "unmute" : "mute"), VIEW_W - 170, n ? 650 : 632, 17, "#cfc4ff");
 }
 
 function drawIntro() {
-  Art.background(ctx, -1700, clock, VIEW_W, VIEW_H);
+  backdrop();
   ctx.font = "bold 40px system-ui, sans-serif";
   wrap(lines.intro || "", 720).forEach((row, i) => text(row, VIEW_W / 2, 230 + i * 56, 40));
   // the same goal in pictures, for children who can't read yet
@@ -100,37 +132,71 @@ function drawIntro() {
   text("Press space to start", VIEW_W / 2, 580, 28, "#ffd93d");
 }
 
+function drawCard() {
+  const L = level();
+  backdrop(L.theme);
+  text("Level " + (levelNo + 1), VIEW_W / 2, 150, 34, "#cfc4ff");
+  text(L.name, VIEW_W / 2, 225, 64, "#ff4550");
+  ctx.font = "bold 38px system-ui, sans-serif";
+  wrap(lines[L.goal] || "", 740).forEach((row, i) => text(row, VIEW_W / 2, 330 + i * 54, 38));
+  for (let i = 0; i < L.parts; i++) Art.part(ctx, VIEW_W / 2 + (i - (L.parts - 1) / 2) * 56, 470);
+  text("Press space to start", VIEW_W / 2, 580, 28, "#ffd93d");
+}
+
 function drawWorld() {
-  const p = world.player, launching = screen === "win";
-  const view = Math.round(cam);
-  Art.background(ctx, view, clock, VIEW_W, VIEW_H);
-  ctx.save(); ctx.translate(-view, 0);
-  Art.tiles(ctx, world, view, clock, VIEW_W);
+  const p = world.player, L = level(), launching = screen === "win";
+  const vx = Math.round(camX), vy = Math.round(camY);
+  Art.background(ctx, vx, vy, clock, VIEW_W, VIEW_H, L.theme);
+  ctx.save(); ctx.translate(-vx, -vy);
+  Art.tiles(ctx, world, vx, vy, clock, VIEW_W, VIEW_H);
   Art.props(ctx, world, clock);
   const lift = launching ? Math.max(0, winTime - 0.6) ** 2 * 190 : 0;
-  Art.rocket(ctx, (Level1.rocket.x + 0.5) * World.T, 12 * World.T - lift,
-    { flame: launching, t: clock, ready: world.parts });
+  Art.rocket(ctx, (L.rocket.x + 0.5) * World.T, (L.rocket.y + 1) * World.T - lift,
+    { flame: launching, t: clock, ready: world.parts, total: L.parts });
   if (!launching) Art.spaceman(ctx, p.x + p.w / 2, p.y + p.h, { ...p, t: clock });
+  if (L.dark) {
+    // a cave is dark except around the explorer; the glowing things stay visible
+    const sx = p.x + p.w / 2 - vx, sy = p.y + p.h / 2 - vy;
+    ctx.restore(); ctx.save();
+    const g = ctx.createRadialGradient(sx, sy, 90, sx, sy, 420);
+    g.addColorStop(0, "rgba(4,2,18,0)"); g.addColorStop(1, "rgba(4,2,18,.93)");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.translate(-vx, -vy); Art.items(ctx, world, clock);
+    if (!launching) Art.spaceman(ctx, p.x + p.w / 2, p.y + p.h, { ...p, t: clock });
+  }
   ctx.restore();
 }
 
 function drawHud() {
-  const p = world.player;
-  Art.box(ctx, 12, 12, 300, 62, 14, "rgba(15,10,40,.75)");
-  for (let i = 0; i < 3; i++) {
+  const p = world.player, L = level();
+  const hasKey = L.items.some(i => i.type === "key");
+  const keyX = 46 + L.parts * 44 + 8, starX = keyX + (hasKey ? 60 : 0);
+  Art.box(ctx, 12, 12, starX + 80, 62, 14, "rgba(15,10,40,.75)");
+  for (let i = 0; i < L.parts; i++) {
     ctx.globalAlpha = i < world.parts ? 1 : 0.22;
     Art.part(ctx, 46 + i * 44, 43);
   }
-  ctx.globalAlpha = world.hasKey ? 1 : 0.22; Art.key(ctx, 190, 43);
-  ctx.globalAlpha = 1; Art.star(ctx, 238, 43, 14); text(String(world.stars), 280, 45, 26);
+  if (hasKey) { ctx.globalAlpha = world.hasKey ? 1 : 0.22; Art.key(ctx, keyX + 8, 43); }
+  ctx.globalAlpha = 1; Art.COLLECT[L.collect].draw(ctx, starX + 8, 43, 14); text(String(world.stars), starX + 50, 45, 26);
 
   const width = 130 * p.maxFuel / 1.3;
   Art.box(ctx, 12, 84, width + 62, 34, 10, "rgba(15,10,40,.75)");
   text("JET", 38, 102, 16);
   Art.box(ctx, 64, 93, width, 16, 6, "#2a2050");
-  const level = p.fuel / p.maxFuel;
-  if (level > 0.02) Art.box(ctx, 64, 93, width * level, 16, 6, level > 0.3 ? "#ff8c1a" : "#e0252f");
+  const fill = p.fuel / p.maxFuel;
+  if (fill > 0.02) Art.box(ctx, 64, 93, width * fill, 16, 6, fill > 0.3 ? "#ff8c1a" : "#e0252f");
   text("Esc = pause", VIEW_W - 16, VIEW_H - 24, 18, "#cfc4ff", "right");
+  drawSign();
+}
+
+// The instruction for the part of the level the explorer is in, big and in short words.
+function drawSign() {
+  const str = lines[world.sign];
+  if (!str) return;
+  ctx.font = "bold 32px system-ui, sans-serif";
+  const rows = wrap(str, 520), h = rows.length * 42 + 24;
+  Art.box(ctx, 350, 14, 580, h, 16, "rgba(15,10,40,.82)", "#cfc4ff", 3);
+  rows.forEach((row, i) => text(row, 640, 14 + 12 + 21 + i * 42, 32));
 }
 
 function panel(title, rows) {
@@ -142,12 +208,14 @@ function panel(title, rows) {
 function draw() {
   if (screen === "title") return drawTitle();
   if (screen === "intro") return drawIntro();
+  if (screen === "card") return drawCard();
   drawWorld();
   if (screen !== "win") drawHud();
   if (screen === "paused") panel("Paused", [["Space — keep playing", "#ffd93d"], ["R — start again"], ["Q — title screen"]]);
   if (screen === "win" && winTime > LAUNCH_TIME) {
-    panel("Congratulations, explorer!", [["You did it!"], ["Stars: " + world.stars + " of " + world.totalStars, "#ffd93d"],
-      ["Space — play again"], ["Esc — title screen"]]);
+    const stars = [Art.COLLECT[level().collect].label + ": " + world.stars + " of " + world.totalStars, "#ffd93d"];
+    if (lastLevel()) panel("Congratulations, explorer!", [["You did it!"], stars, ["Space — title screen"]]);
+    else panel("Level " + (levelNo + 1) + " done!", [["Great flying!"], stars, ["Space — next level"], ["Esc — title screen"]]);
   }
 }
 
@@ -158,20 +226,22 @@ window.addEventListener("keydown", e => {
   Sound.init();
   held.add(e.code);
   if (e.repeat) return;
+  const go = e.code === "Space" || e.code === "Enter";
   if (e.code === "KeyM") return Sound.setMuted(!Sound.muted);
   if (screen === "title") {
-    if (e.code === "Space" || e.code === "Enter") showIntro();
-  } else if (screen === "intro") {
-    if (e.code === "Space" || e.code === "Enter") { held.clear(); start(); }
+    if (e.code === "KeyN") { save(0); levelNo = 0; showIntro(); }
+    else if (go) play();
+  } else if (screen === "intro" || screen === "card") {
+    if (go) { held.clear(); start(); }
     else if (e.code === "Escape") toTitle();
   } else if (screen === "play") {
     if (e.code === "Escape") { screen = "paused"; Sound.jet(false); }
   } else if (screen === "paused") {
-    if (e.code === "Space" || e.code === "Escape") { held.clear(); screen = "play"; }
+    if (go || e.code === "Escape") { held.clear(); screen = "play"; }
     else if (e.code === "KeyR") start();
     else if (e.code === "KeyQ") toTitle();
   } else if (winTime > LAUNCH_TIME) {
-    if (e.code === "Space" || e.code === "Enter") { held.clear(); start(); }
+    if (go) { held.clear(); nextLevel(); }
     else if (e.code === "Escape") toTitle();
   }
 });
@@ -189,7 +259,8 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-fetch("lines.json").then(r => r.json()).then(d => { lines = d; })
-  .catch(err => console.error("could not load lines.json:", err));
+Promise.all(["lines.json", "signs.json"].map(f => fetch(f).then(r => r.json())))
+  .then(all => { lines = Object.assign({}, ...all); })
+  .catch(err => console.error("could not load the messages:", err));
 fit();
 requestAnimationFrame(frame);
