@@ -9,43 +9,52 @@ const World = (() => {
   const FUEL_START = 1.3, FUEL_BONUS = 0.5, REFILL = 2.5;   // seconds; refill in tanks/second
   const COYOTE = 0.1, BUFFER = 0.12;              // forgiving jump timing for small hands
   const NUDGE = 450, NUDGE_FADE = 6, NUDGE_HOP = 220;  // an alien's friendly shove: about 1.5 tiles
+  const ICE_GRIP = 800, ICE_SLIDE = 350;          // speed gained / lost per second on ice
+  const PAD = 940, DRAFT = 230, DRAFT_RESPONSE = 4;   // bounce pad launch, updraft climb speed
 
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
   function create(level) {
-    const player = { x: 0, y: 0, w: 28, h: 44, vx: 0, vy: 0, facing: 1, grounded: true,
+    const player = { x: 0, y: 0, w: 28, h: 44, vx: 0, vy: 0, run: 0, facing: 1, grounded: true,
       coyote: 0, buffer: 0, airTime: 0, fuel: FUEL_START, maxFuel: FUEL_START,
       jetting: false, floating: false, walking: false, nudge: 0 };
-    const checkpoint = { x: level.start.x * T + 10, y: level.start.y * T - player.h };
+    const checkpoint = { x: level.start.x * T + 10, y: (level.start.y + 1) * T - player.h };
     Object.assign(player, checkpoint);
-    const boxHome = { x: level.box.x * T + 1, y: 12 * T - 46 };
+    const boxHome = level.box && { x: level.box.x * T + 1, y: (level.box.y + 1) * T - 46 };
     return {
-      level, player, checkpoint, time: 0, won: false, events: [], held: false,
+      level, player, checkpoint, time: 0, won: false, events: [], held: false, sign: null,
       doors: level.doors.map(d => ({ ...d, open: false, slide: 0 })),
-      box: { ...boxHome, w: 46, h: 46, vy: 0, home: boxHome, stuck: 0 },
+      buttons: level.buttons.map(b => ({ ...b, down: false })),
+      box: boxHome && { ...boxHome, w: 46, h: 46, vy: 0, home: boxHome, stuck: 0 },
       items: level.items.map(i => ({ ...i, taken: false })),
-      flags: level.flags.map(x => ({ x, raised: false })),
-      aliens: level.aliens.map(([a, b], n) => ({ x: a * T, min: a * T, max: b * T, y: 12 * T - 32,
+      flags: level.flags.map(f => ({ ...f, raised: false })),
+      aliens: level.aliens.map((a, n) => ({ x: a.min * T, min: a.min * T, max: a.max * T, y: (a.y + 1) * T - 32,
         w: 36, h: 32, dir: n % 2 ? -1 : 1, waving: false })),
       boxDone: false, parts: 0, stars: 0, totalStars: level.items.filter(i => i.type === "star").length,
-      hasKey: false, buttonDown: false,
+      hasKey: false, gravity: GRAVITY * level.gravity, maxFall: MAX_FALL * Math.sqrt(level.gravity),
     };
   }
 
-  function solidTile(w, tx, ty) {
+  const tile = (w, tx, ty) => {
     const { level } = w;
-    if (tx < 0 || tx >= level.W || ty < 0 || ty >= level.H) return true;
-    if (level.grid[ty][tx] === "#") return true;
-    return w.doors.some(d => !d.open && d.x === tx && ty >= d.y && ty < d.y + d.h);
+    return tx < 0 || tx >= level.W || ty < 0 || ty >= level.H ? "#" : level.grid[ty][tx];
+  };
+  // A cloud is solid only when landing on it from above.
+  function solidTile(w, tx, ty, axis, d, wasAbove) {
+    const c = tile(w, tx, ty);
+    if (c === "#" || c === "i" || c === "^") return true;
+    if (c === "=") return axis === "y" && d > 0 && wasAbove;
+    return w.doors.some(door => !door.open && door.x === tx && ty >= door.y && ty < door.y + door.h);
   }
   // Move a body along one axis; stop flush against solid tiles. Returns true if blocked.
   function moveAxis(w, b, axis, d) {
     if (!d) return false;
+    const bottom = b.y + b.h;
     b[axis] += d;
     const x0 = Math.floor(b.x / T), x1 = Math.floor((b.x + b.w - 0.01) / T);
     const y0 = Math.floor(b.y / T), y1 = Math.floor((b.y + b.h - 0.01) / T);
     for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-      if (!solidTile(w, tx, ty)) continue;
+      if (!solidTile(w, tx, ty, axis, d, bottom <= ty * T + 0.5)) continue;
       const t = axis === "x" ? tx : ty, size = axis === "x" ? b.w : b.h;
       b[axis] = d > 0 ? t * T - size : (t + 1) * T;
       return true;
@@ -53,12 +62,17 @@ const World = (() => {
     return false;
   }
 
+  const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
+
   function movePlayer(w, input, dt) {
     const p = w.player, box = w.box;
+    const cx = p.x + p.w / 2;
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     if (dir) p.facing = dir;
     p.walking = dir !== 0;
-    p.vx = dir * RUN + p.nudge;
+    const onIce = p.grounded && tile(w, Math.floor(cx / T), Math.floor((p.y + p.h + 1) / T)) === "i";
+    p.run = onIce ? approach(p.run, dir * RUN, (dir ? ICE_GRIP : ICE_SLIDE) * dt) : dir * RUN;
+    p.vx = p.run + p.nudge;
     p.nudge *= Math.exp(-NUDGE_FADE * dt);
     if (Math.abs(p.nudge) < 5) p.nudge = 0;
 
@@ -74,18 +88,21 @@ const World = (() => {
 
     p.jetting = p.floating = false;
     const wantsJet = input.jet && !p.grounded && p.airTime > JET_DELAY;
+    const inDraft = tile(w, Math.floor(cx / T), Math.floor((p.y + p.h / 2) / T)) === "U";
     if (wantsJet && p.fuel > 0) {
       p.jetting = true;
       p.vy += (-JET_SPEED - p.vy) * Math.min(1, dt * JET_RESPONSE);
       p.fuel = Math.max(0, p.fuel - dt);
+    } else if (inDraft) {
+      p.vy += (-DRAFT - p.vy) * Math.min(1, dt * DRAFT_RESPONSE);
     } else {
-      p.vy = Math.min(p.vy + GRAVITY * dt, MAX_FALL);
+      p.vy = Math.min(p.vy + w.gravity * dt, w.maxFall);
       if (wantsJet && p.vy > FLOAT_FALL) { p.vy = FLOAT_FALL; p.floating = true; }
     }
 
     // sideways, pushing the box when walking into it
     let dx = p.vx * dt;
-    if (dx && !w.boxDone && overlap({ ...p, x: p.x + dx }, box)) {
+    if (dx && box && !w.boxDone && overlap({ ...p, x: p.x + dx }, box)) {
       if (p.grounded) {
         const push = Math.sign(dx) * PUSH * dt;
         moveAxis(w, box, "x", push);
@@ -93,16 +110,19 @@ const World = (() => {
       p.x = dx > 0 ? box.x - p.w : box.x + box.w;
       dx = 0;
     }
-    moveAxis(w, p, "x", dx);
+    if (moveAxis(w, p, "x", dx)) p.run = 0;
 
     // up and down, landing on the box as well as on tiles
     const feet = p.y + p.h;
     let landed = false;
     if (moveAxis(w, p, "y", p.vy * dt)) { landed = p.vy > 0; p.vy = 0; }
-    if (!w.boxDone && overlap(p, box)) {
+    if (box && !w.boxDone && overlap(p, box)) {
       if (feet <= box.y + 1) { p.y = box.y - p.h; landed = true; }
       else p.y = box.y + box.h;
       p.vy = 0;
+    }
+    if (landed && tile(w, Math.floor((p.x + p.w / 2) / T), Math.floor((p.y + p.h + 1) / T)) === "^") {
+      p.vy = -PAD; landed = false; p.airTime = 0; w.events.push("bounce");
     }
     p.grounded = landed;
     if (landed) p.fuel = Math.min(p.maxFuel, p.fuel + p.maxFuel * REFILL * dt);
@@ -110,20 +130,24 @@ const World = (() => {
 
   function moveBox(w, dt) {
     const b = w.box;
-    if (w.boxDone) return;                        // it has sunk into the pad
-    b.vy = Math.min(b.vy + GRAVITY * dt, MAX_FALL);
+    if (!b || w.boxDone) return;                  // there is none, or it has sunk into the pad
+    b.vy = Math.min(b.vy + w.gravity * dt, w.maxFall);
     if (moveAxis(w, b, "y", b.vy * dt)) b.vy = 0;
-    // pushed hard against the bump: pop back to the start so the puzzle can't get stuck
-    b.stuck = b.x <= w.level.box.minX * T + 0.5 ? b.stuck + dt : 0;
+    // pushed hard against a wall, where it can't be pushed back: pop to the start so nobody gets stuck
+    const row = Math.floor((b.y + b.h / 2) / T);
+    const walled = solidTile(w, Math.floor((b.x - 0.5) / T), row, "x", 0, false)
+      || solidTile(w, Math.floor((b.x + b.w + 0.5) / T), row, "x", 0, false);
+    b.stuck = walled ? b.stuck + dt : 0;
     if (b.stuck > 1 && !overlap(w.player, { ...b.home, w: b.w, h: b.h })) {
       Object.assign(b, b.home); b.stuck = 0; w.events.push("poof");
     }
   }
 
-  function openDoor(w, id) {
-    const d = w.doors.find(x => x.id === id);
-    if (d.open) return;
-    d.open = true; w.events.push("door");
+  function openDoors(w, opener) {
+    for (const d of w.doors) {
+      if (d.opener !== opener || d.open) continue;
+      d.open = true; w.events.push("door");
+    }
   }
 
   function interact(w, dt) {
@@ -158,33 +182,42 @@ const World = (() => {
       w.events.push(item.type);
     }
 
-    const button = { x: L.button.x * T + 6, y: L.button.y * T + 24, w: 36, h: 24 };
-    if (!w.buttonDown && overlap(p, button)) { w.buttonDown = true; openDoor(w, "button"); }
-
-    const padCentre = L.pad.x * T + T / 2;
-    if (!w.boxDone && Math.abs(w.box.x + w.box.w / 2 - padCentre) < 18) {
-      w.boxDone = true; w.box.x = padCentre - w.box.w / 2;
-      openDoor(w, "box");
+    for (const b of w.buttons) {
+      if (!b.down && overlap(p, { x: b.x * T + 6, y: b.y * T + 24, w: 36, h: 24 })) {
+        b.down = true; openDoors(w, b.id);
+      }
     }
 
-    const locked = w.doors.find(d => d.id === "key");
-    if (w.hasKey && Math.abs(cx - (locked.x * T + T / 2)) < 80) openDoor(w, "key");
+    if (w.box && !w.boxDone && Math.abs(w.box.x + w.box.w / 2 - (L.pad.x * T + T / 2)) < 18) {
+      w.boxDone = true; w.box.x = L.pad.x * T + T / 2 - w.box.w / 2;
+      openDoors(w, "box");
+    }
+
+    for (const d of w.doors) {
+      const near = Math.abs(cx - (d.x * T + T / 2)) < 80 && Math.abs(p.y + p.h / 2 - (d.y + d.h / 2) * T) < 3 * T;
+      if (d.opener === "key" && w.hasKey && near) openDoors(w, "key");
+    }
 
     for (const f of w.flags) {
-      if (f.raised || Math.abs(cx - (f.x * T + T / 2)) > 30 || !p.grounded) continue;
+      if (f.raised || Math.abs(cx - (f.x * T + T / 2)) > 30 || !p.grounded || Math.abs(p.y + p.h - (f.y + 1) * T) > 8) continue;
       f.raised = true;
       w.checkpoint = { x: f.x * T + 10, y: p.y };
       w.events.push("flag");
     }
 
-    const atRocket = cx > (L.rocket.x - 0.5) * T && p.y + p.h > 9 * T;
-    if (atRocket && w.parts === 3) { w.won = true; w.events.push("win"); }
+    const foot = p.y + p.h, bottom = (L.rocket.y + 1) * T;
+    const atRocket = Math.abs(cx - (L.rocket.x + 0.5) * T) < T && foot > bottom - 3 * T && foot < bottom + T;
+    if (atRocket && w.parts === L.parts) { w.won = true; w.events.push("win"); }
 
     const row = Math.floor((p.y + p.h - 14) / T), col = Math.floor(cx / T);
-    if (L.grid[row] && L.grid[row][col] === "g") {
-      Object.assign(p, w.checkpoint, { vx: 0, vy: 0, nudge: 0, fuel: p.maxFuel, grounded: true });
+    if (tile(w, col, row) === "g") {
+      Object.assign(p, w.checkpoint, { vx: 0, vy: 0, run: 0, nudge: 0, fuel: p.maxFuel, grounded: true });
       w.events.push("splash");
     }
+
+    const tx = cx / T, ty = (p.y + p.h / 2) / T;
+    const sign = L.signs.find(s => tx >= s.x0 && tx < s.x1 && ty >= s.y0 && ty < s.y1);
+    w.sign = sign ? sign.id : null;
   }
 
   // Advance by dt seconds. input = {left, right, jet}. New events are appended to w.events.

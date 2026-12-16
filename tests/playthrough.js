@@ -2,7 +2,7 @@
 "use strict";
 const assert = require("node:assert");
 const World = require("../web/world.js");
-const level = require("../web/level.js");
+const level = require("../web/level.js")[0];
 const { T } = World, DT = 1 / 120;
 
 function bot() {

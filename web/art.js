@@ -24,48 +24,71 @@ const Art = (() => {
     ctx.closePath();
   }, stroke, width);
 
-  function background(ctx, cam, t, width, height) {
+  function background(ctx, camX, camY, t, width, height, theme) {
     const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, "#0b0a2a"); sky.addColorStop(1, "#3b2366");
+    sky.addColorStop(0, theme.sky[0]); sky.addColorStop(1, theme.sky[1]);
     ctx.fillStyle = sky; ctx.fillRect(0, 0, width, height);
     for (const s of stars) {
-      const x = ((s.x - cam * 0.1) % 2000 + 2000) % 2000;
+      const x = ((s.x - camX * 0.1) % 2000 + 2000) % 2000, y = ((s.y - camY * 0.05) % 520 + 520) % 520;
       ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 2 + s.p);
-      circle(ctx, x, s.y, s.s, "#fff");
+      circle(ctx, x, y, s.s, "#fff");
     }
     ctx.globalAlpha = 1;
-    const px = 760 - cam * 0.05;
-    circle(ctx, px, 130, 62, "#f4a259");
-    path(ctx, null, () => ctx.ellipse(px, 130, 105, 22, -0.3, 0, Math.PI * 2), "#ffd9a0", 6);
-    for (const [speed, base, color] of [[0.25, 470, "#2d1d52"], [0.5, 530, "#422a6b"]]) {
+    if (theme.planet) {
+      const px = 760 - camX * 0.05, py = 130 - camY * 0.03;
+      circle(ctx, px, py, 62, theme.planet[0]);
+      path(ctx, null, () => ctx.ellipse(px, py, 105, 22, -0.3, 0, Math.PI * 2), theme.planet[1], 6);
+    }
+    [[0.25, 470, theme.hills[0]], [0.5, 530, theme.hills[1]]].forEach(([speed, base, color]) => {
       path(ctx, color, () => {
         ctx.moveTo(0, height);
         for (let x = 0; x <= width + 40; x += 40) {
-          const wx = x + cam * speed;
-          ctx.lineTo(x, base + Math.sin(wx / 170) * 38 + Math.sin(wx / 63) * 14);
+          const wx = x + camX * speed;
+          ctx.lineTo(x, base - camY * speed + Math.sin(wx / 170) * 38 + Math.sin(wx / 63) * 14);
         }
         ctx.lineTo(width, height);
       });
-    }
+    });
   }
 
-  function tiles(ctx, w, cam, t, width) {
-    const { grid, H, W } = w.level;
-    const first = Math.max(0, Math.floor(cam / T)), last = Math.min(W - 1, Math.ceil((cam + width) / T));
-    for (let y = 0; y < H; y++) for (let x = first; x <= last; x++) {
-      const px = x * T, py = y * T;
-      if (grid[y][x] === "#") {
-        ctx.fillStyle = "#6a4c93"; ctx.fillRect(px, py, T + 0.5, T + 0.5);
-        circle(ctx, px + 12 + (x * 7 + y * 3) % 20, py + 24 + (x * 5 + y) % 14, 5, "#58407d");
-        if (y === 0 || grid[y - 1][x] !== "#") box(ctx, px, py, T + 0.5, 10, 3, "#b48ee0");
-      } else if (grid[y][x] === "g") {
-        path(ctx, "#52d93f", () => {
+  function tiles(ctx, w, camX, camY, t, width, height) {
+    const { grid, H, W, theme } = w.level;
+    const x0 = Math.max(0, Math.floor(camX / T)), x1 = Math.min(W - 1, Math.ceil((camX + width) / T));
+    const y0 = Math.max(0, Math.floor(camY / T)), y1 = Math.min(H - 1, Math.ceil((camY + height) / T));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const px = x * T, py = y * T, c = grid[y][x];
+      const solidAbove = y > 0 && "#i".includes(grid[y - 1][x]);
+      if (c === "#") {
+        ctx.fillStyle = theme.rock; ctx.fillRect(px, py, T + 0.5, T + 0.5);
+        circle(ctx, px + 12 + (x * 7 + y * 3) % 20, py + 24 + (x * 5 + y) % 14, 5, theme.rockDark);
+        if (!solidAbove) box(ctx, px, py, T + 0.5, 10, 3, theme.rockTop);
+      } else if (c === "i") {
+        ctx.fillStyle = theme.ice[0]; ctx.fillRect(px, py, T + 0.5, T + 0.5);
+        path(ctx, null, () => { ctx.moveTo(px + 8, py + 36); ctx.lineTo(px + 22, py + 22); }, theme.ice[1], 3);
+        if (!solidAbove) box(ctx, px, py, T + 0.5, 10, 3, theme.ice[1]);
+      } else if (c === "=") {
+        box(ctx, px, py, T + 0.5, 14, 7, theme.cloud, "#b9a8e6", 2);
+        circle(ctx, px + 14, py + 3, 8, theme.cloud); circle(ctx, px + 32, py + 2, 9, theme.cloud);
+      } else if (c === "^") {
+        box(ctx, px + 6, py + 16, T - 12, T - 16, 4, STEEL);
+        for (let i = 22; i < T - 4; i += 8) path(ctx, null, () => { ctx.moveTo(px + 10, py + i); ctx.lineTo(px + T - 10, py + i); }, "#9a9ab0", 3);
+        box(ctx, px + 1, py + 1, T - 2, 14, 7, "#ff7a1a", "#9c3d00", 2);
+      } else if (c === "U") {
+        ctx.globalAlpha = 0.13; ctx.fillStyle = "#bfe9ff"; ctx.fillRect(px + 4, py, T - 8, T + 0.5);
+        ctx.globalAlpha = 0.6;
+        for (let i = 0; i < 2; i++) {
+          const cy = py + T - ((t * 70 + i * T / 2 + x * 11) % T), cx = px + T / 2 + (i ? 9 : -9);
+          path(ctx, null, () => { ctx.moveTo(cx - 8, cy + 6); ctx.lineTo(cx, cy - 4); ctx.lineTo(cx + 8, cy + 6); }, "#e8f8ff", 3);
+        }
+        ctx.globalAlpha = 1;
+      } else if (c === "g") {
+        path(ctx, theme.goo, () => {
           ctx.moveTo(px, py + T);
           for (let i = 0; i <= T; i += 8) ctx.lineTo(px + i, py + 14 + Math.sin(t * 3 + (px + i) / 18) * 4);
           ctx.lineTo(px + T, py + T);
         });
         const bubble = (t * 0.7 + x * 0.37) % 1;
-        circle(ctx, px + 12 + (x * 13) % 24, py + 44 - bubble * 24, 3 + bubble * 2, "#a8f58f");
+        circle(ctx, px + 12 + (x * 13) % 24, py + 44 - bubble * 24, 3 + bubble * 2, theme.gooLight);
       }
     }
   }
@@ -142,50 +165,61 @@ const Art = (() => {
     }
   }
 
+  const DOOR_COLORS = [RED, "#3d8bff", "#3ccf5a", "#ffcc33"];
+
   function door(ctx, d) {
     const x = d.x * T, y = d.y * T, h = d.h * T, shown = h * (1 - d.slide);
-    const color = { button: RED, box: "#ffcc33", key: "#d9a514" }[d.id];
+    const color = DOOR_COLORS[d.n - 1];
     ctx.fillStyle = "#171028"; ctx.fillRect(x, y, T, h);
     if (shown <= 0) return;
     box(ctx, x + 4, y, T - 8, shown, 4, "#8d93a8", "#3d4258");
     for (let i = 14; i < shown - 6; i += 24) box(ctx, x + 8, y + i, T - 16, 8, 3, color);
-    if (d.id === "key" && shown > h - 2) { circle(ctx, x + T / 2, y + h / 2, 9, BLACK); box(ctx, x + T / 2 - 3, y + h / 2, 6, 17, 2, BLACK); }
+    if (d.opener === "key" && shown > h - 2) { circle(ctx, x + T / 2, y + h / 2, 9, BLACK); box(ctx, x + T / 2 - 3, y + h / 2, 6, 17, 2, BLACK); }
   }
 
   function props(ctx, w, t) {
     const L = w.level;
     for (const d of w.doors) door(ctx, d);
 
-    const bx = L.button.x * T, by = (L.button.y + 1) * T;
-    box(ctx, bx + 5, by - 8, 38, 8, 2, STEEL);
-    box(ctx, bx + 10, by - (w.buttonDown ? 12 : 22), 28, w.buttonDown ? 6 : 16, [10, 10, 2, 2], RED, DARK_RED);
+    for (const b of w.buttons) {
+      const color = DOOR_COLORS[L.doors.find(d => d.opener === b.id).n - 1];
+      const bx = b.x * T, by = (b.y + 1) * T;
+      box(ctx, bx + 5, by - 8, 38, 8, 2, STEEL);
+      box(ctx, bx + 10, by - (b.down ? 12 : 22), 28, b.down ? 6 : 16, [10, 10, 2, 2], color, BLACK);
+    }
 
-    const px = L.pad.x * T, floor = 12 * T;
-    box(ctx, px - 2, floor - 6, T + 4, 8, 3, "#ffcc33", "#8a6d00");
-    if (!w.boxDone) {
-      const b = w.box;
-      box(ctx, b.x, b.y, b.w, b.h, 5, "#c98a4b", "#6b431f", 3);
-      path(ctx, null, () => {
-        ctx.moveTo(b.x + 7, b.y + 7); ctx.lineTo(b.x + b.w - 7, b.y + b.h - 7);
-        ctx.moveTo(b.x + b.w - 7, b.y + 7); ctx.lineTo(b.x + 7, b.y + b.h - 7);
-      }, "#6b431f", 5);
-    } else box(ctx, px + 1, floor - 9, T - 2, 7, 3, "#6bff7a", "#1f7a2c");
+    if (L.pad) {
+      const px = L.pad.x * T, floor = (L.pad.y + 1) * T, n = L.doors.find(d => d.opener === "box").n;
+      box(ctx, px - 2, floor - 6, T + 4, 8, 3, DOOR_COLORS[n - 1], BLACK);
+      if (!w.boxDone) {
+        const b = w.box;
+        box(ctx, b.x, b.y, b.w, b.h, 5, "#c98a4b", "#6b431f", 3);
+        path(ctx, null, () => {
+          ctx.moveTo(b.x + 7, b.y + 7); ctx.lineTo(b.x + b.w - 7, b.y + b.h - 7);
+          ctx.moveTo(b.x + b.w - 7, b.y + 7); ctx.lineTo(b.x + 7, b.y + b.h - 7);
+        }, "#6b431f", 5);
+      } else box(ctx, px + 1, floor - 9, T - 2, 7, 3, "#6bff7a", "#1f7a2c");
+    }
 
     for (const f of w.flags) {
-      const x = f.x * T + T / 2, y = f.raised ? floor - 62 : floor - 32;
+      const x = f.x * T + T / 2, floor = (f.y + 1) * T, y = f.raised ? floor - 62 : floor - 32;
       box(ctx, x - 2, floor - 66, 4, 66, 2, "#d8d8e8");
       poly(ctx, f.raised ? RED : "#777790", [[x + 2, y], [x + 32, y + 10], [x + 2, y + 20]]);
     }
 
+    items(ctx, w, t);
+    for (const a of w.aliens) alien(ctx, a, t);
+  }
+
+  function items(ctx, w, t) {
     for (const i of w.items) {
       if (i.taken) continue;
       ITEMS[i.type](ctx, (i.x + 0.5) * T, (i.y + 0.5) * T + Math.sin(t * 3 + i.x) * 4);
     }
-    for (const a of w.aliens) alien(ctx, a, t);
   }
 
   // x = centre, y = bottom of the fins.
-  function rocket(ctx, x, y, { flame = false, t = 0, ready = 0 }) {
+  function rocket(ctx, x, y, { flame = false, t = 0, ready = 0, total = 3 }) {
     if (flame) {
       const f = 60 + Math.sin(t * 40) * 14;
       poly(ctx, "#ffb020", [[x - 24, y - 8], [x + 24, y - 8], [x, y + f]]);
@@ -201,8 +235,8 @@ const Art = (() => {
     }, BLACK, 3);
     poly(ctx, RED, [[x, y - 170], [x + 22, y - 144], [x - 22, y - 144]], BLACK);
     circle(ctx, x, y - 108, 17, "#6fd3ff", BLACK, 4);
-    for (let i = 0; i < 3; i++) circle(ctx, x - 16 + i * 16, y - 58, 6, i < ready ? "#6bff7a" : "#55556a", BLACK, 2);
+    for (let i = 0; i < total; i++) circle(ctx, x + (i - (total - 1) / 2) * 16, y - 58, 6, i < ready ? "#6bff7a" : "#55556a", BLACK, 2);
   }
 
-  return { background, tiles, props, spaceman, rocket, star, part, key, box, ITEMS };
+  return { background, tiles, props, items, spaceman, rocket, star, part, key, box, ITEMS };
 })();
