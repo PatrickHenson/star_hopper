@@ -170,6 +170,16 @@ const Art = (() => {
       circle(ctx, x, y - r * 0.8, 5, BLACK);
       for (const [dx, dy] of [[-5, 0], [5, 2], [0, 7]]) circle(ctx, x + dx, y + dy, 2.4, BLACK);
     } },
+    pumpkin: { label: "Pumpkins", draw(ctx, x, y, r) {
+      path(ctx, "#ff8c1a", () => ctx.ellipse(x, y + 2, r * 0.95, r * 0.8, 0, 0, Math.PI * 2), "#a14d10", 2);
+      path(ctx, null, () => { ctx.moveTo(x - 4, y - 6); ctx.lineTo(x - 5, y + 10); ctx.moveTo(x + 4, y - 6); ctx.lineTo(x + 5, y + 10); }, "#d96a00", 2);
+      box(ctx, x - 2, y - r * 0.9, 4, 7, 1, "#4fb83a");
+    } },
+    acorn: { label: "Acorns", draw(ctx, x, y, r) {
+      path(ctx, "#c98a4b", () => ctx.ellipse(x, y + 3, r * 0.6, r * 0.75, 0, 0, Math.PI * 2), "#6b431f", 2);
+      path(ctx, "#6b431f", () => ctx.ellipse(x, y - 5, r * 0.75, r * 0.5, 0, Math.PI, 0));
+      box(ctx, x - 1.5, y - r * 0.95, 3, 5, 1, "#4a2c14");
+    } },
     pearl: { label: "Pearls", draw(ctx, x, y, r) {
       circle(ctx, x, y, r * 0.8, "#f6f1ff", "#a99bd6", 2); circle(ctx, x - 4, y - 4, 3.5, "#fff");
     } },
@@ -203,6 +213,8 @@ const Art = (() => {
     sun:     { body: "#ffd93d", edge: "#b8860b", eyes: 2, arms: 3, spikes: true },
     stone:   { body: "#a39a8c", edge: "#5e564a", eyes: 3, arms: 2, square: true },
     leaf:    { body: "#8be04e", edge: "#3f7d1b", eyes: 2, arms: 2, feelers: 2, spikes: true },
+    zombie:  { body: "#a9d68a", edge: "#4d6b3a", eyes: 2, arms: 2, stitches: true },
+    bigfoot: { body: "#9a6a3c", edge: "#4a2c14", eyes: 2, arms: 3, spikes: true, feet: true },
     king:    { body: "#e0252f", edge: "#17171d", eyes: 3, arms: 3, horns: true, feelers: 1 },
   };
 
@@ -221,13 +233,17 @@ const Art = (() => {
       path(ctx, null, () => { ctx.moveTo(cx + s * (a.w / 2 - 2), y); ctx.lineTo(hx, hy); }, limb, 3);
       circle(ctx, hx, hy, 3.5, m.body, limb, 1.5);
     }
+    if (m.feet) for (const s of [-1, 1]) path(ctx, m.body, () => ctx.ellipse(cx + s * 9, a.y + a.h - 1, 10, 5, 0, 0, Math.PI * 2), m.edge, 2);
     box(ctx, a.x, top + 2, a.w, a.h - 2 - bob, m.square ? [7, 7, 4, 4] : [18, 18, 8, 8], m.body, m.edge);
     const eyeX = { 1: [0], 2: [-7, 7], 3: [-10, 0, 10] }[m.eyes], r = { 1: 8, 2: 5.5, 3: 4.2 }[m.eyes];
     eyeX.forEach(x => {
       circle(ctx, cx + x, top + 12 + (m.eyes === 3 && !x ? -2 : 0), r, "#fff");
       circle(ctx, cx + x + a.dir * 2, top + 12 + (m.eyes === 3 && !x ? -2 : 0), r / 2, BLACK);
     });
-    path(ctx, null, () => ctx.arc(cx, top + 21, 5, 0.2, Math.PI - 0.2), BLACK, 2);
+    if (m.stitches) {
+      path(ctx, null, () => { ctx.moveTo(cx - 8, top + 21); for (let i = 1; i <= 4; i++) ctx.lineTo(cx - 8 + i * 4, top + (i % 2 ? 24 : 20)); }, BLACK, 2);
+      path(ctx, null, () => { ctx.moveTo(a.x + 4, top + 6); ctx.lineTo(a.x + 14, top + 9); }, BLACK, 2);
+    } else path(ctx, null, () => ctx.arc(cx, top + 21, 5, 0.2, Math.PI - 0.2), BLACK, 2);
     if (a.waving) {
       const hx = a.x + a.w + 6, hy = top - 2 + Math.sin(t * 12) * 4;
       path(ctx, null, () => { ctx.moveTo(a.x + a.w - 3, top + 12); ctx.lineTo(hx, hy); }, limb, 4);

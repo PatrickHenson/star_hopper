@@ -85,6 +85,35 @@ const routes = {
     assert.strictEqual(w.parts, 3, "part 3");
     fly(81, 11); walk(95); rest(); walk(95); bounce(105, 6); walk(105);
   },
+  "Slime Swamp": ({ walk, fly, drop, rest, w }) => {
+    walk(12); fly(18, 10); fly(24, 9);
+    assert.strictEqual(w.parts, 1, "part 1");
+    fly(31, 10); fly(36, 9); fly(41, 9); walk(44); fly(48, 7);
+    assert.ok(w.doors[0].open, "button opens the door");
+    drop(55); walk(58);
+    fly(63, 10); fly(68, 10);
+    assert.strictEqual(w.parts, 2, "part 2");
+    fly(73, 10); fly(79, 10); walk(81);
+    fly(83, 10); fly(87, 8); fly(91, 6); assert.ok(w.hasKey, "got the key");
+    drop(95); walk(98); assert.ok(w.doors[1].open, "key opens the door");
+    fly(102, 10); fly(105, 9); fly(113, 6);
+    assert.strictEqual(w.parts, 3, "part 3");
+    drop(117);
+  },
+  "Spooky Graveyard": ({ walk, fly, drop, run, rest, w }) => {
+    walk(7); fly(11, 10); fly(13, 9); fly(17, 9); walk(20);
+    fly(26, 6); assert.strictEqual(w.parts, 1, "part 1");
+    drop(28); fly(32, 8); assert.ok(w.doors[0].open, "button opens the gate");
+    drop(35); walk(38); fly(41, 11);
+    run({ right: true }, () => w.doors[1].open, "push the coffin onto the pad", 25);
+    fly(46, 7); assert.strictEqual(w.parts, 2, "part 2");
+    drop(53); walk(57);
+    fly(61, 10); fly(65, 9); fly(69, 9);
+    walk(69); fly(71, 10); fly(75, 8); fly(79, 6); assert.ok(w.hasKey, "got the key");
+    drop(85); walk(87); assert.ok(w.doors[2].open, "key opens the door");
+    walk(90); fly(98, 7); assert.strictEqual(w.parts, 3, "part 3");
+    drop(103); walk(105);
+  },
 };
 
 for (const [name, route] of Object.entries(routes)) {
@@ -94,3 +123,20 @@ for (const [name, route] of Object.entries(routes)) {
   assert.ok(b.w.won, `${name}: did not reach the rocket`);
   console.log(`PASS ${name} completed in ${b.w.time.toFixed(0)}s of play, ${b.w.stars}/${b.w.totalStars} stars`);
 }
+
+// No alien, met at any point of its walk from either side, can shove the explorer into the goo.
+Levels.forEach(L => {
+  L.aliens.forEach((_, n) => {
+    for (let delay = 0; delay < 8; delay += 0.5) {
+      const { w, p } = bot(L);
+      for (let t = 0; t < delay; t += DT) World.step(w, {}, DT);
+      const a = w.aliens[n];
+      for (const side of [-1, 1]) {
+        Object.assign(p, { x: a.x + side * 25, y: a.y + a.h - p.h, vy: 0, nudge: 0, grounded: true });
+        for (let t = 0; t < 1.5; t += DT) World.step(w, {}, DT);
+        assert.ok(!w.events.includes("splash"), `${L.name}: alien ${n} pushed the explorer into the goo`);
+      }
+    }
+  });
+});
+console.log("PASS no alien pushes the explorer into the goo");

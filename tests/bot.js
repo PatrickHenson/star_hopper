@@ -36,7 +36,7 @@ function bot(level) {
   }
   // walk off a ledge towards column x and fall until landing
   function drop(x) {
-    run(() => toward(x), () => Math.abs(cx() - x) < 0.2 && p.grounded, `drop to ${x}`, 20);
+    run(() => toward(x), () => (Math.abs(cx() - x) < 0.2 && p.grounded) || w.won, `drop to ${x}`, 20);
   }
   // hold the jump key (flying) until the feet are above `row`, drifting towards column x
   function climb(x, row) {
