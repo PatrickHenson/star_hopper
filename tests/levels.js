@@ -135,6 +135,57 @@ const routes = {
     drop(80); drop(87); ride(91, 7.8, 94);
     walk(100);
   },
+  "Ancient Ruins": ({ walk, fly, drop, run, w }) => {
+    walk(11); fly(14, 8); fly(19, 6); fly(20, 6); assert.ok(w.doors[0].open, "red button opens door 1");
+    fly(26, 9); assert.strictEqual(w.parts, 1, "part 1");
+    drop(29); walk(32);
+    fly(39, 10); fly(44, 9); assert.ok(w.doors[1].open, "blue button opens door 2");
+    fly(41, 5); assert.strictEqual(w.parts, 2, "part 2");
+    fly(49, 10); fly(53, 10); walk(58); walk(62);
+    fly(65, 10); fly(69, 8); fly(73, 6); assert.ok(w.hasKey, "got the key");
+    drop(87); walk(89); assert.ok(w.doors[2].open, "key opens door 3");
+    walk(92); fly(95, 11);
+    run({ right: true }, () => w.doors[3].open, "push the box onto the pad", 30);
+    walk(112); fly(116, 9); assert.strictEqual(w.parts, 3, "part 3");
+    drop(120); walk(124);
+  },
+  "Bigfoot Forest": ({ walk, fly, drop, run, p, cx, feet, log, w }) => {
+    const bounces = () => log.filter(e => e === "bounce").length;
+    const bounce = (x, row) => {
+      const n = bounces();
+      run({ right: true }, () => bounces() > n, "step on the pad");
+      run(() => ({ right: cx() < x - 0.1, left: cx() > x + 0.1 }), () => p.grounded && feet() < row + 0.5, `land at ${x}`, 10);
+    };
+    walk(8); bounce(15, 14); walk(16); bounce(23, 8); walk(22);
+    assert.strictEqual(w.parts, 1, "part 1");
+    fly(34, 8); fly(40, 9); fly(46, 10); fly(51, 6);
+    assert.strictEqual(w.parts, 2, "part 2");
+    drop(55); fly(58, 17); fly(62, 17); fly(68, 17);
+    fly(72, 17); fly(77, 15); fly(82, 13);
+    assert.strictEqual(w.parts, 3, "part 3");
+    drop(88); walk(114);
+  },
+  "Rocket Run": ({ walk, fly, drop, rest, run, p, cx, feet, log, w }) => {
+    const bounces = () => log.filter(e => e === "bounce").length;
+    walk(12); fly(15, 10); fly(20, 10); walk(26);
+    const n = bounces();
+    run({ right: true }, () => bounces() > n, "step on the pad");
+    run(() => ({ right: cx() < 31.9 }), () => p.grounded && feet() < 6.5, "land on the ledge", 10);
+    walk(32); assert.strictEqual(w.parts, 1, "part 1");
+    drop(38); walk(51);
+    run({ right: true }, () => cx() >= 53, "step into the wind");
+    run({}, () => feet() <= 2.9, "ride the wind", 20);
+    run({ right: true }, () => p.grounded && cx() > 55.5, "land on the ledge", 10);
+    walk(59); assert.strictEqual(w.parts, 2, "part 2");
+    drop(66); walk(76); fly(79, 7); assert.ok(w.doors[0].open, "button opens door 1");
+    drop(82); walk(86); fly(89, 8); assert.ok(w.hasKey, "got the key");
+    drop(92); walk(93); walk(95); assert.ok(w.doors[1].open, "key opens door 2");
+    fly(97, 8); assert.strictEqual(w.parts, 3, "part 3");
+    drop(99); fly(103, 10); fly(107, 10); fly(111, 11);
+    run({ right: true }, () => w.doors[2].open, "push the box onto the pad", 30);
+    walk(115); fly(118, 6); assert.strictEqual(w.parts, 4, "part 4");
+    drop(122); walk(125); walk(144);
+  },
 };
 
 for (const [name, route] of Object.entries(routes)) {

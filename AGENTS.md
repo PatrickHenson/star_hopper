@@ -18,7 +18,7 @@ Star Hopper is a static browser platformer for children aged 5+, to be hosted at
 ## Commands
 - Audio: `python3 build_audio.py`
 - Run: `python3 -m http.server 8766 --directory web`
-- Test: `node tests/playthrough.js` (must pass after any level or physics change)
+- Test: `node tests/playthrough.js && node tests/levels.js` (must pass after any level or physics change; a new level needs a route in `tests/levels.js`)
 
 ## Layout
 - `web/level.js` — level data; `web/world.js` — rules and physics (no DOM, runs in Node)
