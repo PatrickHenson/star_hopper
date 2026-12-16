@@ -1,7 +1,7 @@
 // Screens, keyboard input, camera and HUD.
 "use strict";
 
-const VIEW_W = 960, VIEW_H = 672, STEP = 1 / 120, LAUNCH_TIME = 3;
+const VIEW_W = 960, VIEW_H = 672, BAR_H = 84, TOTAL_H = VIEW_H + BAR_H, STEP = 1 / 120, LAUNCH_TIME = 3;
 const canvas = document.getElementById("c");
 const ctx = canvas.getContext("2d");
 const KEYS = {
@@ -17,9 +17,9 @@ let camX = 0, camY = 0, clock = 0, winTime = 0;
 const held = new Set();     // physical keys currently down
 
 function fit() {
-  const scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / VIEW_H);
+  const scale = Math.min(window.innerWidth / VIEW_W, window.innerHeight / TOTAL_H);
   canvas.style.width = Math.floor(VIEW_W * scale) + "px";
-  canvas.style.height = Math.floor(VIEW_H * scale) + "px";
+  canvas.style.height = Math.floor(TOTAL_H * scale) + "px";
 }
 window.addEventListener("resize", fit);
 
@@ -185,18 +185,19 @@ function drawHud() {
   Art.box(ctx, 64, 93, width, 16, 6, "#2a2050");
   const fill = p.fuel / p.maxFuel;
   if (fill > 0.02) Art.box(ctx, 64, 93, width * fill, 16, 6, fill > 0.3 ? "#ff8c1a" : "#e0252f");
-  text("Esc = pause", VIEW_W - 16, VIEW_H - 24, 18, "#cfc4ff", "right");
-  drawSign();
+  text("Esc = pause", VIEW_W - 16, 24, 18, "#cfc4ff", "right");
 }
 
-// The instruction for the part of the level the explorer is in, big and in short words.
-function drawSign() {
-  const str = lines[world.sign];
+// The instruction for the part of the level the explorer is in, in a fixed bar below the play field
+// so it never covers anything. Big and in short words.
+function drawSignBar() {
+  ctx.fillStyle = "#0f0a28"; ctx.fillRect(0, VIEW_H, VIEW_W, BAR_H);
+  ctx.fillStyle = "#cfc4ff"; ctx.fillRect(0, VIEW_H, VIEW_W, 3);
+  const str = world && screen !== "win" ? lines[world.sign] : null;
   if (!str) return;
-  ctx.font = "bold 32px system-ui, sans-serif";
-  const rows = wrap(str, 520), h = rows.length * 42 + 24;
-  Art.box(ctx, 350, 14, 580, h, 16, "rgba(15,10,40,.82)", "#cfc4ff", 3);
-  rows.forEach((row, i) => text(row, 640, 14 + 12 + 21 + i * 42, 32));
+  ctx.font = "bold 28px system-ui, sans-serif";
+  const rows = wrap(str, 900), top = VIEW_H + (BAR_H - rows.length * 36) / 2;
+  rows.forEach((row, i) => text(row, VIEW_W / 2, top + 18 + i * 36, 28));
 }
 
 function panel(title, rows) {
@@ -205,7 +206,7 @@ function panel(title, rows) {
   rows.forEach(([str, color], i) => text(str, VIEW_W / 2, 320 + i * 54, 28, color));
 }
 
-function draw() {
+function drawScreen() {
   if (screen === "title") return drawTitle();
   if (screen === "intro") return drawIntro();
   if (screen === "card") return drawCard();
@@ -217,6 +218,14 @@ function draw() {
     if (lastLevel()) panel("Congratulations, explorer!", [["You did it!"], stars, ["Space — title screen"]]);
     else panel("Level " + (levelNo + 1) + " done!", [["Great flying!"], stars, ["Space — next level"], ["Esc — title screen"]]);
   }
+}
+
+function draw() {
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, VIEW_W, TOTAL_H);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, VIEW_W, VIEW_H); ctx.clip();
+  drawScreen();
+  ctx.restore();
+  drawSignBar();
 }
 
 // ---------------------------------------------------------------- input / loop
