@@ -114,6 +114,27 @@ const routes = {
     walk(90); fly(98, 7); assert.strictEqual(w.parts, 3, "part 3");
     drop(103); walk(105);
   },
+  "Down the Well": ({ walk, drop, w }) => {
+    drop(15); assert.strictEqual(w.parts, 1, "part 1");
+    drop(10); drop(4); drop(15); drop(3); assert.strictEqual(w.parts, 2, "part 2");
+    drop(9); drop(15); assert.strictEqual(w.parts, 3, "part 3");
+    drop(10); drop(4); walk(16);
+  },
+  "Windy Canyon": ({ walk, fly, drop, run, p, cx, feet, w }) => {
+    const ride = (x, top, landAt) => {
+      run({ right: true }, () => cx() >= x, "step into the wind");
+      run({}, () => feet() <= top, "ride the wind", 20);
+      run({ right: true }, () => p.grounded && cx() > landAt, "land on the rock", 10);
+    };
+    walk(13); ride(16, 7.8, 19);
+    walk(24); assert.strictEqual(w.parts, 1, "part 1");
+    drop(33); walk(38); ride(40.5, 3.8, 43.5);
+    walk(47); assert.strictEqual(w.parts, 2, "part 2");
+    drop(56); walk(62); fly(69, 12); walk(71);
+    assert.strictEqual(w.parts, 3, "part 3");
+    drop(80); drop(87); ride(91, 7.8, 94);
+    walk(100);
+  },
 };
 
 for (const [name, route] of Object.entries(routes)) {
