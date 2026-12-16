@@ -68,6 +68,23 @@ const routes = {
     assert.strictEqual(w.parts, 3, "part 3");
     walk(6); fly(10, 6); walk(15);
   },
+  "Moon Bounce": ({ walk, fly, rest, run, p, cx, feet, log, w }) => {
+    const bounces = () => log.filter(e => e === "bounce").length;
+    // walk onto a pad, then steer through the air to land at column x with the feet at `row`
+    const bounce = (x, row) => {
+      const n = bounces();
+      run({ right: true }, () => bounces() > n, "step on the pad");
+      run(() => ({ right: cx() < x - 0.1, left: cx() > x + 0.1 }), () => p.grounded && feet() < row + 0.5, `land at ${x}`, 10);
+    };
+    walk(7); fly(11, 10); walk(22); fly(31, 11); fly(41, 11);
+    walk(43); bounce(50, 6);
+    assert.strictEqual(w.parts, 1, "part 1");
+    walk(51); bounce(59, 4); walk(59);
+    assert.strictEqual(w.parts, 2, "part 2");
+    fly(70, 10); fly(74, 9);
+    assert.strictEqual(w.parts, 3, "part 3");
+    fly(81, 11); walk(95); rest(); walk(95); bounce(105, 6); walk(105);
+  },
 };
 
 for (const [name, route] of Object.entries(routes)) {

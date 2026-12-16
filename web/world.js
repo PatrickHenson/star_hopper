@@ -10,7 +10,7 @@ const World = (() => {
   const COYOTE = 0.1, BUFFER = 0.12;              // forgiving jump timing for small hands
   const NUDGE = 450, NUDGE_FADE = 6, NUDGE_HOP = 220;  // an alien's friendly shove: about 1.5 tiles
   const ICE_GRIP = 800, ICE_SLIDE = 350;          // speed gained / lost per second on ice
-  const PAD = 940, DRAFT = 230, DRAFT_RESPONSE = 4;   // bounce pad launch, updraft climb speed
+  const PAD = 1040, DRAFT = 230, DRAFT_RESPONSE = 4;   // bounce pad launch, updraft climb speed
 
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
@@ -31,7 +31,7 @@ const World = (() => {
       aliens: level.aliens.map((a, n) => ({ x: a.min * T, min: a.min * T, max: a.max * T, y: (a.y + 1) * T - 32,
         w: 36, h: 32, dir: n % 2 ? -1 : 1, waving: false })),
       boxDone: false, parts: 0, stars: 0, totalStars: level.items.filter(i => i.type === "star").length,
-      hasKey: false, gravity: GRAVITY * level.gravity, maxFall: MAX_FALL * Math.sqrt(level.gravity),
+      hasKey: false, gravity: GRAVITY * level.gravity, pad: PAD * Math.sqrt(level.gravity), maxFall: MAX_FALL * Math.sqrt(level.gravity),
     };
   }
 
@@ -122,7 +122,7 @@ const World = (() => {
       p.vy = 0;
     }
     if (landed && tile(w, Math.floor((p.x + p.w / 2) / T), Math.floor((p.y + p.h + 1) / T)) === "^") {
-      p.vy = -PAD; landed = false; p.airTime = 0; w.events.push("bounce");
+      p.vy = -w.pad; landed = false; p.airTime = 0; w.events.push("bounce");
     }
     p.grounded = landed;
     if (landed) p.fuel = Math.min(p.maxFuel, p.fuel + p.maxFuel * REFILL * dt);
