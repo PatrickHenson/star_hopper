@@ -185,18 +185,19 @@ function drawHud() {
   Art.box(ctx, 64, 93, width, 16, 6, "#2a2050");
   const fill = p.fuel / p.maxFuel;
   if (fill > 0.02) Art.box(ctx, 64, 93, width * fill, 16, 6, fill > 0.3 ? "#ff8c1a" : "#e0252f");
-  text("Esc = pause", VIEW_W - 16, VIEW_H - 24, 18, "#cfc4ff", "right");
+  text("Esc = pause", VIEW_W - 16, 24, 18, "#cfc4ff", "right");
   drawSign();
 }
 
-// The instruction for the part of the level the explorer is in, big and in short words.
+// The instruction for the part of the level the explorer is in: a bar along the bottom of the screen,
+// big and in short words, low enough to stay clear of the ground in the one-screen-high levels.
 function drawSign() {
   const str = lines[world.sign];
   if (!str) return;
-  ctx.font = "bold 32px system-ui, sans-serif";
-  const rows = wrap(str, 520), h = rows.length * 42 + 24;
-  Art.box(ctx, 350, 14, 580, h, 16, "rgba(15,10,40,.82)", "#cfc4ff", 3);
-  rows.forEach((row, i) => text(row, 640, 14 + 12 + 21 + i * 42, 32));
+  ctx.font = "bold 28px system-ui, sans-serif";
+  const rows = wrap(str, 840), h = rows.length * 36 + 20, top = VIEW_H - 12 - h;
+  Art.box(ctx, 40, top, VIEW_W - 80, h, 14, "rgba(15,10,40,.85)", "#cfc4ff", 3);
+  rows.forEach((row, i) => text(row, VIEW_W / 2, top + 10 + 18 + i * 36, 28));
 }
 
 function panel(title, rows) {
