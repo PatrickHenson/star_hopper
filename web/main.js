@@ -177,7 +177,7 @@ function drawHud() {
     Art.part(ctx, 46 + i * 44, 43);
   }
   if (hasKey) { ctx.globalAlpha = world.hasKey ? 1 : 0.22; Art.key(ctx, keyX + 8, 43); }
-  ctx.globalAlpha = 1; Art.star(ctx, starX + 8, 43, 14); text(String(world.stars), starX + 50, 45, 26);
+  ctx.globalAlpha = 1; Art.COLLECT[L.collect].draw(ctx, starX + 8, 43, 14); text(String(world.stars), starX + 50, 45, 26);
 
   const width = 130 * p.maxFuel / 1.3;
   Art.box(ctx, 12, 84, width + 62, 34, 10, "rgba(15,10,40,.75)");
@@ -213,7 +213,7 @@ function draw() {
   if (screen !== "win") drawHud();
   if (screen === "paused") panel("Paused", [["Space — keep playing", "#ffd93d"], ["R — start again"], ["Q — title screen"]]);
   if (screen === "win" && winTime > LAUNCH_TIME) {
-    const stars = ["Stars: " + world.stars + " of " + world.totalStars, "#ffd93d"];
+    const stars = [Art.COLLECT[level().collect].label + ": " + world.stars + " of " + world.totalStars, "#ffd93d"];
     if (lastLevel()) panel("Congratulations, explorer!", [["You did it!"], stars, ["Space — title screen"]]);
     else panel("Level " + (levelNo + 1) + " done!", [["Great flying!"], stars, ["Space — next level"], ["Esc — title screen"]]);
   }

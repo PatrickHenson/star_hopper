@@ -25,7 +25,7 @@ const Levels = (() => {
     const at = (x, y) => (def.rows[y] || "")[x] || "#";
     const L = {
       name: def.name, W, H, grid: def.rows.map(r => [...r].map(c => (TERRAIN.includes(c) ? c : " "))),
-      theme: { ...THEME, ...def.theme }, gravity: def.gravity || 1, dark: !!def.dark,
+      theme: { ...THEME, ...def.theme }, gravity: def.gravity || 1, monster: def.monster || "green", collect: def.collect || "star", dark: !!def.dark,
       start: null, rocket: null, box: null, pad: null,
       doors: [], buttons: [], flags: [], aliens: [], items: [],
       signs: def.signs.map(([x0, x1, y0, y1, id]) => (id ? { x0, x1, y0, y1, id } : { x0, x1, y0: 0, y1: H, id: y0 })),

@@ -144,24 +144,94 @@ const Art = (() => {
     box(ctx, x - 5, y - 20, 10, 7, 2, "#7a3d00");
     poly(ctx, "#fff3a0", [[x + 2, y - 9], [x - 6, y + 3], [x, y + 3], [x - 2, y + 11], [x + 7, y - 2], [x + 1, y - 2]]);
   }
-  const ITEMS = { star: (ctx, x, y) => star(ctx, x, y, 15), part, key, fuel };
+  // The small things to collect differ from level to level; they all count as "stars" in the rules.
+  const COLLECT = {
+    star: { label: "Stars", draw: (ctx, x, y, r) => star(ctx, x, y, r) },
+    gem: { label: "Gems", draw(ctx, x, y, r) {
+      poly(ctx, "#5fe8ff", [[x - r, y - r * 0.3], [x - r * 0.5, y - r], [x + r * 0.5, y - r], [x + r, y - r * 0.3], [x, y + r]], "#1b7f95", 2);
+      path(ctx, null, () => { ctx.moveTo(x - r, y - r * 0.3); ctx.lineTo(x + r, y - r * 0.3); ctx.moveTo(x - r * 0.3, y - r * 0.3); ctx.lineTo(x, y + r); ctx.moveTo(x + r * 0.3, y - r * 0.3); ctx.lineTo(x, y + r); }, "#d9fbff", 1.5);
+    } },
+    snowflake: { label: "Snowflakes", draw(ctx, x, y, r) {
+      path(ctx, null, () => { for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.lineTo(x - Math.cos(a) * r, y - Math.sin(a) * r); } }, "#ffffff", 3);
+      circle(ctx, x, y, 3.5, "#bfe6f7");
+    } },
+    balloon: { label: "Balloons", draw(ctx, x, y, r) {
+      path(ctx, null, () => { ctx.moveTo(x, y + r * 0.7); ctx.lineTo(x + 2, y + r * 1.5); }, "#ffffff", 1.5);
+      path(ctx, "#ff5fa8", () => ctx.ellipse(x, y - 2, r * 0.8, r, 0, 0, Math.PI * 2), "#a8326b", 2);
+      circle(ctx, x - 4, y - 8, 3, "#ffd0e6");
+    } },
+    cheese: { label: "Cheese", draw(ctx, x, y, r) {
+      poly(ctx, "#ffd23d", [[x - r, y + r * 0.6], [x + r, y + r * 0.6], [x + r, y - r * 0.2], [x - r * 0.6, y - r * 0.7]], "#b8860b", 2);
+      circle(ctx, x - 3, y + 3, 3, "#e0a800"); circle(ctx, x + 7, y, 2.5, "#e0a800");
+    } },
+    bug: { label: "Bugs", draw(ctx, x, y, r) {
+      for (const s of [-1, 1]) path(ctx, null, () => { ctx.moveTo(x + s * r * 0.5, y - r * 0.5); ctx.lineTo(x + s * r, y - r); ctx.moveTo(x + s * r * 0.6, y + r * 0.6); ctx.lineTo(x + s * r * 1.1, y + r); }, BLACK, 2);
+      path(ctx, "#ff4550", () => ctx.ellipse(x, y + 1, r * 0.8, r * 0.9, 0, 0, Math.PI * 2), BLACK, 2);
+      circle(ctx, x, y - r * 0.8, 5, BLACK);
+      for (const [dx, dy] of [[-5, 0], [5, 2], [0, 7]]) circle(ctx, x + dx, y + dy, 2.4, BLACK);
+    } },
+    pearl: { label: "Pearls", draw(ctx, x, y, r) {
+      circle(ctx, x, y, r * 0.8, "#f6f1ff", "#a99bd6", 2); circle(ctx, x - 4, y - 4, 3.5, "#fff");
+    } },
+    fruit: { label: "Fruit", draw(ctx, x, y, r) {
+      circle(ctx, x, y + 2, r * 0.85, "#ff8c1a", "#a14d10", 2);
+      path(ctx, null, () => { ctx.moveTo(x, y - r * 0.7); ctx.lineTo(x + 2, y - r); }, "#6b431f", 3);
+      path(ctx, "#4fb83a", () => ctx.ellipse(x + 7, y - r * 0.8, 7, 3.5, -0.4, 0, Math.PI * 2));
+    } },
+    coin: { label: "Coins", draw(ctx, x, y, r) {
+      circle(ctx, x, y, r * 0.85, "#ffcc33", "#8a6d00", 2.5); circle(ctx, x, y, r * 0.5, null, "#ffe48a", 2);
+    } },
+    butterfly: { label: "Butterflies", draw(ctx, x, y, r) {
+      for (const s of [-1, 1]) {
+        path(ctx, "#b06bff", () => ctx.ellipse(x + s * r * 0.55, y - r * 0.3, r * 0.6, r * 0.8, s * 0.5, 0, Math.PI * 2), "#5a32b8", 1.5);
+        path(ctx, "#ff9ad0", () => ctx.ellipse(x + s * r * 0.4, y + r * 0.5, r * 0.4, r * 0.5, -s * 0.5, 0, Math.PI * 2), "#a8326b", 1.5);
+      }
+      box(ctx, x - 2, y - r * 0.7, 4, r * 1.5, 2, BLACK);
+    } },
+  };
+  const ITEMS = { part, key, fuel };
 
-  function alien(ctx, a, t) {
+  // Each level has its own kind of monster: body colours, number of eyes, arms per side, and extras.
+  const MONSTERS = {
+    green:   { body: "#4fd6a0", edge: "#1f6e4d", eyes: 2, arms: 1, feelers: 2 },
+    cyclops: { body: "#9b6bff", edge: "#5a32b8", eyes: 1, arms: 2, feelers: 1 },
+    ice:     { body: "#8fdcff", edge: "#2b7fa8", eyes: 2, arms: 1, horns: true },
+    fuzzy:   { body: "#ff8fc0", edge: "#a8326b", eyes: 2, arms: 3, spikes: true },
+    robot:   { body: "#b8c4d6", edge: "#4c5a70", eyes: 1, arms: 2, feelers: 1, square: true },
+    octo:    { body: "#ffa04f", edge: "#a14d10", eyes: 3, arms: 2 },
+    bat:     { body: "#6a5a8c", edge: "#2c2347", eyes: 2, arms: 2, horns: true, square: true },
+    sun:     { body: "#ffd93d", edge: "#b8860b", eyes: 2, arms: 3, spikes: true },
+    stone:   { body: "#a39a8c", edge: "#5e564a", eyes: 3, arms: 2, square: true },
+    leaf:    { body: "#8be04e", edge: "#3f7d1b", eyes: 2, arms: 2, feelers: 2, spikes: true },
+    king:    { body: "#e0252f", edge: "#17171d", eyes: 3, arms: 3, horns: true, feelers: 1 },
+  };
+
+  function alien(ctx, a, t, kind) {
+    const m = MONSTERS[kind], limb = m.edge;
     const cx = a.x + a.w / 2, bob = Math.sin(t * 5 + a.min) * 2, top = a.y + bob;
-    for (const s of [-1, 1]) {
-      path(ctx, null, () => { ctx.moveTo(cx + s * 8, top + 6); ctx.lineTo(cx + s * 13, top - 8); }, "#2f9e6e", 3);
+    const feelers = m.feelers === 2 ? [-1, 1] : m.feelers === 1 ? [0] : [];
+    for (const s of feelers) {
+      path(ctx, null, () => { ctx.moveTo(cx + s * 8, top + 6); ctx.lineTo(cx + s * 13, top - 8); }, limb, 3);
       circle(ctx, cx + s * 13, top - 9, 4, "#ffd93d");
     }
-    box(ctx, a.x, top + 2, a.w, a.h - 2 - bob, [18, 18, 8, 8], "#4fd6a0", "#1f6e4d");
-    for (const s of [-1, 1]) {
-      circle(ctx, cx + s * 7, top + 13, 5.5, "#fff");
-      circle(ctx, cx + s * 7 + a.dir * 2, top + 13, 2.6, BLACK);
+    if (m.horns) for (const s of [-1, 1]) poly(ctx, m.edge, [[cx + s * 5, top + 6], [cx + s * 15, top - 10], [cx + s * 15, top + 8]]);
+    if (m.spikes) for (let i = -2; i <= 2; i++) poly(ctx, m.edge, [[cx + i * 7 - 4, top + 4], [cx + i * 7, top - 6], [cx + i * 7 + 4, top + 4]]);
+    for (const s of [-1, 1]) for (let k = 0; k < m.arms; k++) {      // arms wave on both sides
+      const y = top + 14 + k * 6, hx = cx + s * (a.w / 2 + 8), hy = y + 5 + Math.sin(t * 5 + k * 1.7 + s) * 4;
+      path(ctx, null, () => { ctx.moveTo(cx + s * (a.w / 2 - 2), y); ctx.lineTo(hx, hy); }, limb, 3);
+      circle(ctx, hx, hy, 3.5, m.body, limb, 1.5);
     }
-    path(ctx, null, () => ctx.arc(cx, top + 20, 5, 0.2, Math.PI - 0.2), BLACK, 2);
+    box(ctx, a.x, top + 2, a.w, a.h - 2 - bob, m.square ? [7, 7, 4, 4] : [18, 18, 8, 8], m.body, m.edge);
+    const eyeX = { 1: [0], 2: [-7, 7], 3: [-10, 0, 10] }[m.eyes], r = { 1: 8, 2: 5.5, 3: 4.2 }[m.eyes];
+    eyeX.forEach(x => {
+      circle(ctx, cx + x, top + 12 + (m.eyes === 3 && !x ? -2 : 0), r, "#fff");
+      circle(ctx, cx + x + a.dir * 2, top + 12 + (m.eyes === 3 && !x ? -2 : 0), r / 2, BLACK);
+    });
+    path(ctx, null, () => ctx.arc(cx, top + 21, 5, 0.2, Math.PI - 0.2), BLACK, 2);
     if (a.waving) {
-      const hx = a.x + a.w + 6, hy = top + 4 + Math.sin(t * 12) * 4;
-      path(ctx, null, () => { ctx.moveTo(a.x + a.w - 3, top + 18); ctx.lineTo(hx, hy); }, "#2f9e6e", 4);
-      circle(ctx, hx, hy, 4.5, "#4fd6a0");
+      const hx = a.x + a.w + 6, hy = top - 2 + Math.sin(t * 12) * 4;
+      path(ctx, null, () => { ctx.moveTo(a.x + a.w - 3, top + 12); ctx.lineTo(hx, hy); }, limb, 4);
+      circle(ctx, hx, hy, 4.5, m.body, limb, 1.5);
     }
   }
 
@@ -208,13 +278,14 @@ const Art = (() => {
     }
 
     items(ctx, w, t);
-    for (const a of w.aliens) alien(ctx, a, t);
+    for (const a of w.aliens) alien(ctx, a, t, L.monster);
   }
 
   function items(ctx, w, t) {
     for (const i of w.items) {
       if (i.taken) continue;
-      ITEMS[i.type](ctx, (i.x + 0.5) * T, (i.y + 0.5) * T + Math.sin(t * 3 + i.x) * 4);
+      const x = (i.x + 0.5) * T, y = (i.y + 0.5) * T + Math.sin(t * 3 + i.x) * 4;
+      if (i.type === "star") COLLECT[w.level.collect].draw(ctx, x, y, 15); else ITEMS[i.type](ctx, x, y);
     }
   }
 
@@ -238,5 +309,5 @@ const Art = (() => {
     for (let i = 0; i < total; i++) circle(ctx, x + (i - (total - 1) / 2) * 16, y - 58, 6, i < ready ? "#6bff7a" : "#55556a", BLACK, 2);
   }
 
-  return { background, tiles, props, items, spaceman, rocket, star, part, key, box, ITEMS };
+  return { background, tiles, props, items, spaceman, rocket, part, key, box, COLLECT };
 })();

@@ -1,0 +1,79 @@
+// Checks every level's map, then plays levels 2 and up from start to finish using only the game's
+// inputs. Run: node tests/levels.js
+"use strict";
+const assert = require("node:assert");
+const Levels = require("../web/level.js");
+const World = require("../web/world.js");
+const { bot, T, DT } = require("./bot.js");
+
+const solid = (L, x, y) => "#i^".includes((L.grid[y] || [])[x] || "#");
+
+// Everything stands where it should and every level can be started, won and read.
+const signs = { ...require("../web/signs.json") };
+Levels.forEach((L, n) => {
+  const at = (what, p) => `${L.name}: ${what} at ${p.x},${p.y}`;
+  const rooted = (what, p) => {
+    assert.ok(!solid(L, p.x, p.y), at(what + " is inside rock", p));
+    assert.ok(solid(L, p.x, p.y + 1) || L.grid[p.y + 1][p.x] === "=", at(what + " has nothing under it", p));
+  };
+  rooted("start", L.start); rooted("rocket", L.rocket);
+  [...L.flags, ...L.buttons].forEach(p => rooted("flag/button", p));
+  L.aliens.forEach(a => { rooted("alien start", a); rooted("alien end", { x: a.max, y: a.y }); });
+  if (L.box) rooted("box", L.box);
+  assert.strictEqual(!!L.box, !!L.pad, `${L.name}: a box needs a pad`);
+  L.items.forEach(i => assert.ok(!solid(L, i.x, i.y), at(i.type + " is inside rock", i)));
+  L.doors.forEach(d => assert.ok(d.opener, `${L.name}: door ${d.n} has no opener`));
+  assert.ok(L.parts > 0, `${L.name}: no rocket parts`);
+  for (const id of [L.goal, ...L.signs.map(s => s.id)]) assert.ok(signs[id], `${L.name}: no words for ${id}`);
+});
+console.log(`PASS ${Levels.length} level maps are well formed`);
+
+const routes = {
+  "Crystal Cave": ({ walk, fly, drop, climb, w }) => {
+    walk(9); fly(13, 10); walk(21); walk(33); fly(38, 11);
+    walk(43); fly(45, 9); fly(51, 7); fly(57, 5);
+    assert.strictEqual(w.parts, 1, "part 1");
+    fly(66, 6); assert.ok(w.doors[0].open, "button opens the door");
+    drop(71); walk(74);
+    fly(78, 10); fly(84, 9);
+    assert.strictEqual(w.parts, 2, "part 2");
+    fly(90, 10); fly(94, 10);
+    fly(97, 8); assert.ok(w.hasKey, "got the key");
+    drop(100); walk(102); assert.ok(w.doors[1].open, "key opens the door");
+    fly(105, 9); assert.strictEqual(w.parts, 3, "part 3");
+    walk(107);
+  },
+  "Ice Fields": ({ walk, fly, drop, run, w }) => {
+    walk(12); fly(17, 10); walk(25); fly(28, 10); fly(33, 9);
+    assert.strictEqual(w.parts, 1, "part 1");
+    fly(38, 9); fly(43, 11);
+    run({ right: true }, () => w.doors[0].open, "push the box onto the pad", 20);
+    walk(48); fly(52, 6);
+    assert.strictEqual(w.parts, 2, "part 2");
+    drop(62); fly(64, 10); fly(68, 8); fly(72, 6); assert.ok(w.hasKey, "got the key");
+    drop(80); walk(84); assert.ok(w.doors[1].open, "key opens the door");
+    fly(89, 10); fly(93, 8); fly(98, 6);
+    assert.strictEqual(w.parts, 3, "part 3");
+    fly(105, 10); fly(110, 10); walk(115);
+  },
+  "Sky Tower": ({ walk, fly, drop, run, p, cx, feet, w }) => {
+    fly(3, 54); fly(11, 50); fly(4, 46);
+    assert.strictEqual(w.parts, 1, "part 1");
+    fly(12, 42); fly(6, 38); fly(11, 34); fly(8, 29); fly(4, 24);
+    assert.strictEqual(w.parts, 2, "part 2");
+    drop(12); walk(16);
+    run({}, () => feet() <= 11.6, "ride the wind", 20);
+    run({ left: true }, () => p.grounded && cx() < 15, "step onto the cloud");
+    walk(11); fly(4, 8);
+    assert.strictEqual(w.parts, 3, "part 3");
+    walk(6); fly(10, 6); walk(15);
+  },
+};
+
+for (const [name, route] of Object.entries(routes)) {
+  const L = Levels.find(l => l.name === name);
+  const b = bot(L);
+  route(b);
+  assert.ok(b.w.won, `${name}: did not reach the rocket`);
+  console.log(`PASS ${name} completed in ${b.w.time.toFixed(0)}s of play, ${b.w.stars}/${b.w.totalStars} stars`);
+}

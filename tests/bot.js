@@ -25,12 +25,13 @@ function bot(level) {
   const rest = () => run({}, () => p.grounded, "land");
   const tol = () => (onIce() ? 0.5 : 0.15);
   const walk = x => run(() => toward(x), () => Math.abs(cx() - x) < tol() || w.won, `walk to ${x}`, 20);
-  // take off, climb until the feet are above `row`, then cruise to column x and land
-  function fly(x, row) {
-    run({}, () => p.grounded, "ready");
+  // take off, climb until the feet are above `row`, then cruise to column x and land;
+  // `lift` aims higher, for landing on a ledge that is hard to clear
+  function fly(x, row, lift = 0) {
+    run({}, () => p.grounded && p.fuel >= p.maxFuel - 0.01, "ready");
     World.step(w, {}, DT);
-    run({ jet: true }, () => feet() <= row, `climb to row ${row}`);
-    run(() => ({ ...toward(x), jet: feet() > row - 0.2 }), () => Math.abs(cx() - x) < 0.2, `fly to ${x}`);
+    run({ jet: true }, () => feet() <= row - lift, `climb to row ${row}`);
+    run(() => ({ ...toward(x), jet: feet() > row - 0.2 - lift }), () => Math.abs(cx() - x) < 0.2, `fly to ${x}`);
     rest();
   }
   // walk off a ledge towards column x and fall until landing
@@ -39,9 +40,9 @@ function bot(level) {
   }
   // hold the jump key (flying) until the feet are above `row`, drifting towards column x
   function climb(x, row) {
-    run({}, () => p.grounded, "ready");
+    run({}, () => p.grounded && p.fuel >= p.maxFuel - 0.01, "ready");
     World.step(w, {}, DT);
-    run(() => ({ ...toward(x), jet: true }), () => feet() <= row, `climb to row ${row}`);
+    run(() => ({ ...toward(x), jet: true }), () => feet() <= row - lift, `climb to row ${row}`);
   }
   return { w, p, log, walk, fly, drop, climb, rest, run, cx, feet };
 }
