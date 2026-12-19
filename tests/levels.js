@@ -184,7 +184,7 @@ const routes = {
     assert.strictEqual(w.parts, 1, "part 1");
     fly(34, 8); fly(40, 9); fly(46, 10); fly(51, 6);
     assert.strictEqual(w.parts, 2, "part 2");
-    drop(55); fly(58, 17); fly(62, 17); fly(68, 17);
+    drop(55); assert.ok(w.lever, "the lever puts the bridge out"); fly(57, 18.5); walk(67);
     fly(72, 17); fly(77, 15); fly(82, 13);
     assert.strictEqual(w.parts, 3, "part 3");
     drop(88); walk(114);
@@ -212,6 +212,10 @@ const routes = {
     walk(4);
   },
   "Rocket Run": ({ walk, fly, drop, rest, run, p, cx, feet, log, w }) => {
+    const hop = x => {
+      run({ right: true, jet: true }, () => !p.grounded && feet() < 11, "hop", 2);
+      run(() => ({ right: cx() < x, left: cx() > x + 0.2 }), () => p.grounded, `land on the rock at ${x}`, 5);
+    };
     const bounces = () => log.filter(e => e === "bounce").length;
     walk(12); fly(15, 10); fly(20, 10); walk(26);
     const n = bounces();
@@ -227,7 +231,8 @@ const routes = {
     drop(82); walk(86); fly(89, 8); assert.ok(w.keys.size, "got the key");
     drop(92); walk(93); walk(95); assert.ok(w.doors[1].open, "key opens door 2");
     fly(97, 8); assert.strictEqual(w.parts, 3, "part 3");
-    drop(99); fly(103, 10); fly(107, 10); fly(111, 11);
+    drop(99); hop(101); hop(104); hop(107); fly(111, 10.5);
+    assert.ok(!log.includes("splash"), "crossed the rocks dry");
     run({ right: true }, () => w.doors[2].open, "push the box onto the pad", 30);
     walk(115); fly(118, 6); assert.strictEqual(w.parts, 4, "part 4");
     drop(122); walk(125); walk(144);
