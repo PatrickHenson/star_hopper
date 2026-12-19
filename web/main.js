@@ -187,7 +187,8 @@ function drawHud() {
   text("JET", 38, 102, 16);
   Art.box(ctx, 64, 93, width, 16, 6, "#2a2050");
   const fill = p.fuel / p.maxFuel;
-  if (fill > 0.02) Art.box(ctx, 64, 93, width * fill, 16, 6, fill > 0.3 ? "#ff8c1a" : "#e0252f");
+  const glow = p.boost > 0 && (p.boost > 1 || Math.sin(clock * 20) > 0);   // gold while flying free; flickers as it ends
+  if (fill > 0.02) Art.box(ctx, 64, 93, width * fill, 16, 6, glow ? "#ffe14d" : fill > 0.3 ? "#ff8c1a" : "#e0252f");
   text("Esc = pause", VIEW_W - 16, 24, 18, "#cfc4ff", "right");
 }
 
