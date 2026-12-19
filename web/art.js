@@ -198,6 +198,21 @@ const Art = (() => {
       }
       box(ctx, x - 2, y - r * 0.7, 4, r * 1.5, 2, BLACK);
     } },
+    mushroom: { label: "Mushrooms", draw(ctx, x, y, r) {
+      box(ctx, x - 4, y, 8, r * 0.9, 3, "#f6efe0", "#b8a98a", 1.5);
+      path(ctx, "#ff5f5f", () => ctx.ellipse(x, y, r * 0.95, r * 0.7, 0, Math.PI, 0), "#a02a2a", 2);
+      for (const [dx, dy] of [[-6, -5], [4, -8], [8, -3]]) circle(ctx, x + dx, y + dy, 2.5, "#fff");
+    } },
+    nugget: { label: "Gold nuggets", draw(ctx, x, y, r) {
+      poly(ctx, "#ffcc33", [[x - r, y + r * 0.6], [x - r * 0.7, y - r * 0.3], [x - r * 0.1, y - r * 0.8], [x + r * 0.7, y - r * 0.4], [x + r, y + r * 0.6]], "#8a6d00", 2);
+      poly(ctx, "#fff0a8", [[x - r * 0.4, y - r * 0.1], [x, y - r * 0.5], [x + r * 0.3, y - r * 0.1]]);
+    } },
+    firefly: { label: "Fireflies", draw(ctx, x, y, r) {
+      circle(ctx, x, y + 3, r * 0.95, "rgba(255,240,120,.35)");
+      for (const s of [-1, 1]) path(ctx, "#dff6ff", () => ctx.ellipse(x + s * 7, y - 4, 8, 4, s * 0.6, 0, Math.PI * 2), "#7fa8b8", 1);
+      path(ctx, "#4a3a2a", () => ctx.ellipse(x, y, 4.5, 8, 0, 0, Math.PI * 2));
+      circle(ctx, x, y + 6, 4.5, "#ffee55", "#b8a000", 1.5);
+    } },
   };
   const ITEMS = { part, key, fuel };
 
@@ -215,6 +230,9 @@ const Art = (() => {
     leaf:    { body: "#8be04e", edge: "#3f7d1b", eyes: 2, arms: 2, feelers: 2, spikes: true },
     zombie:  { body: "#a9d68a", edge: "#4d6b3a", eyes: 2, arms: 2, stitches: true },
     bigfoot: { body: "#9a6a3c", edge: "#4a2c14", eyes: 2, arms: 3, spikes: true, feet: true },
+    mole:    { body: "#b08968", edge: "#5c3d24", eyes: 2, arms: 2, feet: true, feelers: 1 },
+    crystal: { body: "#7fe3f2", edge: "#2a7a96", eyes: 3, arms: 2, spikes: true, square: true },
+    magma:   { body: "#ff8a3d", edge: "#9a2f0a", eyes: 2, arms: 3, horns: true, spikes: true },
     king:    { body: "#e0252f", edge: "#17171d", eyes: 3, arms: 3, horns: true, feelers: 1 },
   };
 

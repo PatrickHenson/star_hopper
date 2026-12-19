@@ -33,16 +33,19 @@ instructions (in `web/signs.json`) change as you move through each area of a lev
 |---|---|---|
 | 1 | Crash Site | walk, jump, fly; button, box and key doors |
 | 2 | Crystal Cave | dark cave, low tunnels, goo |
-| 3 | Ice Fields | slippery ice, a box to push |
-| 4 | Sky Tower | climb straight up on clouds; wind |
-| 5 | Moon Bounce | low gravity, bounce pads |
-| 6 | Slime Swamp | stepping stones and lily pads |
-| 7 | Spooky Graveyard | friendly zombies, a coffin to push |
-| 8 | Down the Well | going down, side ledges |
-| 9 | Windy Canyon | wind columns between mesas |
-| 10 | Ancient Ruins | four doors: two buttons, a key, a box |
-| 11 | Bigfoot Forest | mushroom bounce pads, treetops |
-| 12 | Rocket Run | everything together, four parts |
+| 3 | Mole Tunnels | underground: drop down holes, ride the wind back up |
+| 4 | Ice Fields | slippery ice, a box to push |
+| 5 | Sky Tower | climb straight up on clouds; wind |
+| 6 | Moon Bounce | low gravity, bounce pads |
+| 7 | Slime Swamp | stepping stones and lily pads |
+| 8 | Spooky Graveyard | friendly zombies, a coffin to push |
+| 9 | Down the Well | going down, side ledges |
+| 10 | Crystal Mine | deep mine: fetch the key from the bottom, climb back to the door |
+| 11 | Windy Canyon | wind columns between mesas |
+| 12 | Ancient Ruins | four doors: two buttons, a key, a box |
+| 13 | Bigfoot Forest | mushroom bounce pads, treetops |
+| 14 | Magma Caves | lava cave, bounce pads |
+| 15 | Rocket Run | everything together, four parts |
 
 Progress is saved in the browser: Space continues from the last level reached, `N` on the title
 screen starts again from level 1. Levels are text maps in `web/maps.js` (key in `web/level.js`).

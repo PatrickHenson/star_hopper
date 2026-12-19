@@ -39,7 +39,7 @@ function bot(level) {
     run(() => toward(x), () => (Math.abs(cx() - x) < 0.2 && p.grounded) || w.won, `drop to ${x}`, 20);
   }
   // hold the jump key (flying) until the feet are above `row`, drifting towards column x
-  function climb(x, row) {
+  function climb(x, row, lift = 0) {
     run({}, () => p.grounded && p.fuel >= p.maxFuel - 0.01, "ready");
     World.step(w, {}, DT);
     run(() => ({ ...toward(x), jet: true }), () => feet() <= row - lift, `climb to row ${row}`);

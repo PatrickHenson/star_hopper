@@ -43,6 +43,18 @@ const routes = {
     fly(105, 9); assert.strictEqual(w.parts, 3, "part 3");
     walk(107);
   },
+  "Mole Tunnels": ({ walk, fly, drop, run, p, cx, feet, w }) => {
+    walk(21); fly(21, 3); assert.strictEqual(w.parts, 1, "part 1");
+    walk(30); drop(36.5); walk(55); drop(56.5);
+    walk(64); fly(72, 28.5); assert.strictEqual(w.parts, 2, "part 2");
+    walk(79); fly(80, 28); assert.ok(w.doors[0].open, "button opens the door");
+    run({ right: true }, () => cx() >= 84, "step into the wind");
+    run({}, () => feet() <= 18.8, "ride the wind", 20);
+    run({ right: true }, () => p.grounded && cx() > 86, "land in the tunnel", 10);
+    walk(61); fly(54, 17); walk(40); walk(14); walk(9);
+    assert.strictEqual(w.parts, 3, "part 3");
+    drop(5.5); walk(20);
+  },
   "Ice Fields": ({ walk, fly, drop, run, w }) => {
     walk(12); fly(17, 10); walk(25); fly(28, 10); fly(33, 9);
     assert.strictEqual(w.parts, 1, "part 1");
@@ -119,6 +131,20 @@ const routes = {
     drop(10); drop(4); drop(15); drop(3); assert.strictEqual(w.parts, 2, "part 2");
     drop(9); drop(15); assert.strictEqual(w.parts, 3, "part 3");
     drop(10); drop(4); walk(16);
+  },
+  "Crystal Mine": ({ walk, fly, drop, climb, run, p, cx, feet, w }) => {
+    walk(14); drop(16.5); walk(28); fly(29.5, 12.5); assert.strictEqual(w.parts, 1, "part 1");
+    walk(34); fly(39, 15); walk(48); drop(50.5);
+    walk(49); fly(42, 30); walk(30); fly(29, 25.5); assert.strictEqual(w.parts, 2, "part 2");
+    walk(43); fly(49, 30); walk(58); assert.ok(w.hasKey, "got the key");
+    walk(49); fly(42, 30); walk(39);
+    run({ left: true }, () => cx() <= 36.6, "step into the wind");
+    run({}, () => feet() <= 17.8, "ride the wind", 20);
+    run({ left: true }, () => p.grounded && cx() < 35.5, "land in the tunnel", 10);
+    walk(17); climb(15.3, 11); run({}, () => p.grounded, "rest on the cloud");
+    climb(16.5, 6.5); run(() => ({ right: true, jet: cx() < 18 }), () => p.grounded, "land by the door", 5);
+    walk(19); walk(24); assert.strictEqual(w.parts, 3, "part 3");
+    walk(28);
   },
   "Windy Canyon": ({ walk, fly, drop, run, p, cx, feet, w }) => {
     const ride = (x, top, landAt) => {
