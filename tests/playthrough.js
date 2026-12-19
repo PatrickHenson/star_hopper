@@ -92,3 +92,16 @@ const bot = () => makeBot(level);
   }
   console.log(`PASS alien nudge: ${pushed.toFixed(1)} tiles back, never into the goo`);
 }
+
+// A fuel tank gives three seconds of flying without using the bar; then the bar drains as usual.
+{
+  const { w, p, run } = bot();
+  const at = { x: Math.floor((p.x + p.w / 2) / T), y: Math.floor((p.y + p.h / 2) / T) };
+  w.items.push({ type: "fuel", ...at, taken: false });
+  run({}, () => p.boost > 0, "pick up the fuel", 1);
+  const full = p.fuel;
+  run({ jet: true }, () => p.boost === 0, "fly on the boost", 4);
+  assert.ok(full - p.fuel <= DT + 1e-9, `boost used no fuel (${full.toFixed(2)} -> ${p.fuel.toFixed(2)})`);
+  run({ jet: true }, () => p.fuel < full - 0.4, "fuel drains after the boost", 1);
+  console.log("PASS fuel tank: 3 s of free flying, then the bar drains");
+}

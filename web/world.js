@@ -7,6 +7,7 @@ const World = (() => {
   const JUMP = 560, BOUNCE = 720;
   const JET_SPEED = 270, JET_RESPONSE = 9, JET_DELAY = 0.18, FLOAT_FALL = 90;
   const FUEL_START = 1.3, FUEL_BONUS = 0.5, REFILL = 2.5;   // seconds; refill in tanks/second
+  const BOOST = 3;                                // seconds of free flying after a fuel pickup
   const COYOTE = 0.1, BUFFER = 0.12;              // forgiving jump timing for small hands
   const NUDGE = 450, NUDGE_FADE = 6, NUDGE_HOP = 220;  // an alien's friendly shove: about 1.5 tiles
   const ICE_GRIP = 800, ICE_SLIDE = 350;          // speed gained / lost per second on ice
@@ -17,7 +18,7 @@ const World = (() => {
   function create(level) {
     const player = { x: 0, y: 0, w: 28, h: 44, vx: 0, vy: 0, run: 0, facing: 1, grounded: true,
       coyote: 0, buffer: 0, airTime: 0, fuel: FUEL_START, maxFuel: FUEL_START,
-      jetting: false, floating: false, walking: false, nudge: 0 };
+      jetting: false, floating: false, walking: false, nudge: 0, boost: 0 };
     const checkpoint = { x: level.start.x * T + 10, y: (level.start.y + 1) * T - player.h };
     Object.assign(player, checkpoint);
     const boxHome = level.box && { x: level.box.x * T + 1, y: (level.box.y + 1) * T - 46 };
@@ -87,12 +88,13 @@ const World = (() => {
     p.airTime = p.grounded ? 0 : p.airTime + dt;
 
     p.jetting = p.floating = false;
+    p.boost = Math.max(0, p.boost - dt);
     const wantsJet = input.jet && !p.grounded && p.airTime > JET_DELAY;
     const inDraft = tile(w, Math.floor(cx / T), Math.floor((p.y + p.h / 2) / T)) === "U";
     if (wantsJet && p.fuel > 0) {
       p.jetting = true;
       p.vy += (-JET_SPEED - p.vy) * Math.min(1, dt * JET_RESPONSE);
-      p.fuel = Math.max(0, p.fuel - dt);
+      if (!p.boost) p.fuel = Math.max(0, p.fuel - dt);
     } else if (inDraft) {
       p.vy += (-DRAFT - p.vy) * Math.min(1, dt * DRAFT_RESPONSE);
     } else {
@@ -178,7 +180,7 @@ const World = (() => {
       if (item.type === "star") w.stars++;
       if (item.type === "part") w.parts++;
       if (item.type === "key") w.hasKey = true;
-      if (item.type === "fuel") { p.maxFuel += FUEL_BONUS; p.fuel = p.maxFuel; }
+      if (item.type === "fuel") { p.maxFuel += FUEL_BONUS; p.fuel = p.maxFuel; p.boost = BOOST; }
       w.events.push(item.type);
     }
 
