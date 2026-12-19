@@ -169,14 +169,17 @@ function drawWorld() {
 
 function drawHud() {
   const p = world.player, L = level();
-  const hasKey = L.items.some(i => i.type === "key");
-  const keyX = 46 + L.parts * 44 + 8, starX = keyX + (hasKey ? 60 : 0);
+  const keys = L.items.filter(i => i.type === "key");
+  const keyX = 46 + L.parts * 44 + 8, starX = keyX + keys.length * 50 + (keys.length ? 10 : 0);
   Art.box(ctx, 12, 12, starX + 80, 62, 14, "rgba(15,10,40,.75)");
   for (let i = 0; i < L.parts; i++) {
     ctx.globalAlpha = i < world.parts ? 1 : 0.22;
     Art.part(ctx, 46 + i * 44, 43);
   }
-  if (hasKey) { ctx.globalAlpha = world.hasKey ? 1 : 0.22; Art.key(ctx, keyX + 8, 43); }
+  keys.forEach((k, i) => {
+    ctx.globalAlpha = world.keys.has(k.door) ? 1 : 0.22;
+    Art.key(ctx, keyX + 8 + i * 50, 43, Art.DOOR_COLORS[k.door - 1]);
+  });
   ctx.globalAlpha = 1; Art.COLLECT[L.collect].draw(ctx, starX + 8, 43, 14); text(String(world.stars), starX + 50, 45, 26);
 
   const width = 130 * p.maxFuel / 1.3;

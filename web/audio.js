@@ -47,6 +47,8 @@ const Sound = (() => {
     nudge: () => tone(330, 180, 0.18, { type: "sine", gain: 0.3 }),
     poof: () => tone(500, 120, 0.3, { type: "triangle", gain: 0.2 }),
     splash: () => tone(400, 60, 0.5, { type: "sine", gain: 0.3 }),
+    lever: () => notes([300, 450], 0.05, { type: "square", gain: 0.12 }),
+    warp: () => { tone(300, 1400, 0.35, { type: "sine", gain: 0.25 }); tone(1047, 1568, 0.2, { type: "triangle", gain: 0.15, delay: 0.25 }); },
     win: () => notes([523, 659, 784, 1047, 784, 1047], 0.16, { gain: 0.15 }),
   };
 

@@ -42,7 +42,7 @@ const bot = () => makeBot(level);
   assert.ok(!w.doors[2].open, "locked door needs the key");
   walk(77.5);
   fly(80, 3.8);                     // key
-  assert.ok(w.hasKey, "got the key");
+  assert.ok(w.keys.size, "got the key");
   walk(83);
   walk(86.5);
   assert.ok(w.doors[2].open, "key opens door 3");
