@@ -17,7 +17,7 @@ Levels.forEach((L, n) => {
     assert.ok(solid(L, p.x, p.y + 1) || L.grid[p.y + 1][p.x] === "=", at(what + " has nothing under it", p));
   };
   rooted("start", L.start); rooted("rocket", L.rocket);
-  [...L.flags, ...L.buttons].forEach(p => rooted("flag/button", p));
+  [...L.flags, ...L.buttons, ...L.levers, ...L.portals].forEach(p => rooted("flag/button/lever/teleporter", p));
   L.aliens.forEach(a => { rooted("alien start", a); rooted("alien end", { x: a.max, y: a.y }); });
   if (L.box) rooted("box", L.box);
   assert.strictEqual(!!L.box, !!L.pad, `${L.name}: a box needs a pad`);
@@ -38,7 +38,7 @@ const routes = {
     fly(78, 10); fly(84, 9);
     assert.strictEqual(w.parts, 2, "part 2");
     fly(90, 10); fly(94, 10);
-    fly(97, 8); assert.ok(w.hasKey, "got the key");
+    fly(97, 8); assert.ok(w.keys.size, "got the key");
     drop(100); walk(102); assert.ok(w.doors[1].open, "key opens the door");
     fly(105, 9); assert.strictEqual(w.parts, 3, "part 3");
     walk(107);
@@ -51,7 +51,7 @@ const routes = {
     run({ right: true }, () => cx() >= 84, "step into the wind");
     run({}, () => feet() <= 18.8, "ride the wind", 20);
     run({ right: true }, () => p.grounded && cx() > 86, "land in the tunnel", 10);
-    walk(61); fly(54, 17); walk(40); walk(14); walk(9);
+    walk(58); assert.ok(w.lever, "the lever puts the bridge out"); walk(40); walk(14); walk(9);
     assert.strictEqual(w.parts, 3, "part 3");
     drop(5.5); walk(20);
   },
@@ -62,7 +62,7 @@ const routes = {
     run({ right: true }, () => w.doors[0].open, "push the box onto the pad", 20);
     walk(48); fly(52, 6);
     assert.strictEqual(w.parts, 2, "part 2");
-    drop(62); fly(64, 10); fly(68, 8); fly(72, 6); assert.ok(w.hasKey, "got the key");
+    drop(62); fly(64, 10); fly(68, 8); fly(72, 6); assert.ok(w.keys.size, "got the key");
     drop(80); walk(84); assert.ok(w.doors[1].open, "key opens the door");
     fly(89, 10); fly(93, 8); fly(98, 6);
     assert.strictEqual(w.parts, 3, "part 3");
@@ -106,7 +106,7 @@ const routes = {
     fly(63, 10); fly(68, 10);
     assert.strictEqual(w.parts, 2, "part 2");
     fly(73, 10); fly(79, 10); walk(81);
-    fly(83, 10); fly(87, 8); fly(91, 6); assert.ok(w.hasKey, "got the key");
+    fly(83, 10); fly(87, 8); fly(91, 6); assert.ok(w.keys.size, "got the key");
     drop(95); walk(98); assert.ok(w.doors[1].open, "key opens the door");
     fly(102, 10); fly(105, 9); fly(113, 6);
     assert.strictEqual(w.parts, 3, "part 3");
@@ -121,7 +121,7 @@ const routes = {
     fly(46, 7); assert.strictEqual(w.parts, 2, "part 2");
     drop(53); walk(57);
     fly(61, 10); fly(65, 9); fly(69, 9);
-    walk(69); fly(71, 10); fly(75, 8); fly(79, 6); assert.ok(w.hasKey, "got the key");
+    walk(69); fly(71, 10); fly(75, 8); fly(79, 6); assert.ok(w.keys.size, "got the key");
     drop(85); walk(87); assert.ok(w.doors[2].open, "key opens the door");
     walk(90); fly(98, 7); assert.strictEqual(w.parts, 3, "part 3");
     drop(103); walk(105);
@@ -132,18 +132,16 @@ const routes = {
     drop(9); drop(15); assert.strictEqual(w.parts, 3, "part 3");
     drop(10); drop(4); walk(16);
   },
-  "Crystal Mine": ({ walk, fly, drop, climb, run, p, cx, feet, w }) => {
-    walk(14); drop(16.5); walk(28); fly(29.5, 12.5); assert.strictEqual(w.parts, 1, "part 1");
+  "Crystal Mine": ({ walk, fly, drop, log, w }) => {
+    walk(14); drop(16.5); walk(7); assert.ok(w.keys.has(2), "blue key");
+    walk(28); fly(29.5, 12.5); assert.strictEqual(w.parts, 1, "part 1");
     walk(34); fly(39, 15); walk(48); drop(50.5);
     walk(49); fly(42, 30); walk(30); fly(29, 25.5); assert.strictEqual(w.parts, 2, "part 2");
-    walk(43); fly(49, 30); walk(58); assert.ok(w.hasKey, "got the key");
-    walk(49); fly(42, 30); walk(39);
-    run({ left: true }, () => cx() <= 36.6, "step into the wind");
-    run({}, () => feet() <= 17.8, "ride the wind", 20);
-    run({ left: true }, () => p.grounded && cx() < 35.5, "land in the tunnel", 10);
-    walk(17); climb(15.3, 11); run({}, () => p.grounded, "rest on the cloud");
-    climb(16.5, 6.5); run(() => ({ right: true, jet: cx() < 18 }), () => p.grounded, "land by the door", 5);
-    walk(19); walk(24); assert.strictEqual(w.parts, 3, "part 3");
+    walk(43); fly(49, 30); walk(53); assert.ok(w.doors[1].open, "blue key opens the blue door");
+    walk(58); assert.ok(w.keys.has(1), "red key");
+    walk(61); assert.ok(log.includes("warp"), "the pad takes you up");
+    walk(24); assert.ok(w.doors[0].open, "red key opens the red door");
+    assert.strictEqual(w.parts, 3, "part 3");
     walk(28);
   },
   "Windy Canyon": ({ walk, fly, drop, run, p, cx, feet, w }) => {
@@ -168,7 +166,7 @@ const routes = {
     fly(39, 10); fly(44, 9); assert.ok(w.doors[1].open, "blue button opens door 2");
     fly(41, 5); assert.strictEqual(w.parts, 2, "part 2");
     fly(49, 10); fly(53, 10); walk(58); walk(62);
-    fly(65, 10); fly(69, 8); fly(73, 6); assert.ok(w.hasKey, "got the key");
+    fly(65, 10); fly(69, 8); fly(73, 6); assert.ok(w.keys.size, "got the key");
     drop(87); walk(89); assert.ok(w.doors[2].open, "key opens door 3");
     walk(92); fly(95, 11);
     run({ right: true }, () => w.doors[3].open, "push the box onto the pad", 30);
@@ -191,6 +189,28 @@ const routes = {
     assert.strictEqual(w.parts, 3, "part 3");
     drop(88); walk(114);
   },
+  "Magma Caves": ({ walk, fly, rest, run, p, cx, feet, log, w }) => {
+    const bounces = () => log.filter(e => e === "bounce").length;
+    const hop = (x, what) => {
+      run({ right: true, jet: true }, () => !p.grounded && feet() < 25, "hop", 2);
+      run(() => ({ right: cx() < x, left: cx() > x + 0.2 }), () => p.grounded, what, 5);
+    };
+    walk(10.5);
+    let n = bounces(); run({ right: true }, () => bounces() > n, "step on the pad");
+    run(() => ({ right: cx() < 18.5, left: cx() > 18.7 }), () => p.grounded, "land on the island", 10);
+    fly(19, 19); assert.strictEqual(w.parts, 1, "part 1");
+    walk(20); run(() => ({ right: cx() < 22, left: cx() > 22.2 }), () => p.grounded && Math.abs(cx() - 22) < 0.3, "drop onto a rock", 5);
+    hop(25, "hop to the next rock"); hop(28.5, "hop to the flag");
+    assert.ok(!log.includes("splash"), "crossed the rocks dry");
+    n = bounces(); run({ right: true }, () => bounces() > n, "step on the pad", 3);
+    run(() => ({ right: feet() < 21 && cx() < 33.5 }), () => p.grounded, "land on the ledge", 10);
+    fly(34.5, 16.5); run({ right: true }, () => cx() > 35.5, "step onto the platform", 2); rest();
+    walk(38); assert.strictEqual(w.parts, 2, "part 2");
+    walk(45); n = bounces(); run({ right: true }, () => bounces() > n, "step on the pad");
+    run(() => ({ jet: feet() > 10.5, left: feet() < 10.8 && cx() > 44 }), () => p.grounded, "land on the top floor", 10);
+    walk(22); assert.strictEqual(w.parts, 3, "part 3");
+    walk(4);
+  },
   "Rocket Run": ({ walk, fly, drop, rest, run, p, cx, feet, log, w }) => {
     const bounces = () => log.filter(e => e === "bounce").length;
     walk(12); fly(15, 10); fly(20, 10); walk(26);
@@ -204,7 +224,7 @@ const routes = {
     run({ right: true }, () => p.grounded && cx() > 55.5, "land on the ledge", 10);
     walk(59); assert.strictEqual(w.parts, 2, "part 2");
     drop(66); walk(76); fly(79, 7); assert.ok(w.doors[0].open, "button opens door 1");
-    drop(82); walk(86); fly(89, 8); assert.ok(w.hasKey, "got the key");
+    drop(82); walk(86); fly(89, 8); assert.ok(w.keys.size, "got the key");
     drop(92); walk(93); walk(95); assert.ok(w.doors[1].open, "key opens door 2");
     fly(97, 8); assert.strictEqual(w.parts, 3, "part 3");
     drop(99); fly(103, 10); fly(107, 10); fly(111, 11);
@@ -238,3 +258,16 @@ Levels.forEach(L => {
   });
 });
 console.log("PASS no alien pushes the explorer into the goo");
+
+// A sinking rock never strands anyone: stand on it too long and the goo sends you back to the flag,
+// and the rock floats back up once you have gone.
+Levels.filter(L => L.rocks.length).forEach(L => {
+  L.rocks.forEach((r, n) => {
+    const { w, p, run, log } = bot(L);
+    Object.assign(p, { x: (r.x + 0.5) * T - p.w / 2, y: r.y * T - p.h - 1, vy: 0 });
+    run({}, () => log.includes("splash"), `${L.name}: rock ${n} sinks`, 6);
+    assert.ok(Math.abs(p.x - w.checkpoint.x) < 1, `${L.name}: back at the flag`);
+    run({}, () => w.rocks[n].sink === 0, `${L.name}: rock ${n} floats back up`, 4);
+  });
+});
+console.log("PASS sinking rocks sink while stood on, then float back up");

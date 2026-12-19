@@ -73,6 +73,14 @@ const Art = (() => {
         box(ctx, px + 6, py + 16, T - 12, T - 16, 4, STEEL);
         for (let i = 22; i < T - 4; i += 8) path(ctx, null, () => { ctx.moveTo(px + 10, py + i); ctx.lineTo(px + T - 10, py + i); }, "#9a9ab0", 3);
         box(ctx, px + 1, py + 1, T - 2, 14, 7, "#ff7a1a", "#9c3d00", 2);
+      } else if (c === "-" || c === "_") {
+        const [fill, edge] = c === "-" ? PLANK.on : PLANK.off;
+        if (w.lever === (c === "-")) {
+          box(ctx, px + 1, py, T - 2, 14, 4, fill, edge, 2);
+          for (const dx of [10, T - 14]) circle(ctx, px + dx + 2, py + 7, 2.5, edge);
+        } else {
+          ctx.setLineDash([6, 6]); box(ctx, px + 3, py + 2, T - 6, 10, 4, null, fill, 2); ctx.setLineDash([]);
+        }
       } else if (c === "U") {
         ctx.globalAlpha = 0.13; ctx.fillStyle = "#bfe9ff"; ctx.fillRect(px + 4, py, T - 8, T + 0.5);
         ctx.globalAlpha = 0.6;
@@ -135,9 +143,10 @@ const Art = (() => {
     }
     circle(ctx, x, y, 12, "#9fe8ff", "#2b7a99", 2); circle(ctx, x, y, 4.5, "#2b7a99");
   }
-  function key(ctx, x, y) {
-    circle(ctx, x - 8, y, 9, null, "#ffcc33", 6);
-    box(ctx, x, y - 3, 19, 6, 2, "#ffcc33"); box(ctx, x + 11, y + 2, 4, 8, 1, "#ffcc33");
+  function key(ctx, x, y, color = "#ffcc33") {
+    circle(ctx, x - 8, y, 9, null, BLACK, 9); circle(ctx, x - 8, y, 9, null, color, 6);
+    box(ctx, x - 1, y - 4.5, 21, 9, 3, BLACK); box(ctx, x + 10, y + 1, 6, 11, 2, BLACK);
+    box(ctx, x, y - 3, 19, 6, 2, color); box(ctx, x + 11, y + 2, 4, 8, 1, color);
   }
   function fuel(ctx, x, y) {
     box(ctx, x - 11, y - 14, 22, 30, 5, "#ff8c1a", "#7a3d00");
@@ -214,7 +223,7 @@ const Art = (() => {
       circle(ctx, x, y + 6, 4.5, "#ffee55", "#b8a000", 1.5);
     } },
   };
-  const ITEMS = { part, key, fuel };
+  const ITEMS = { part, fuel };
 
   // Each level has its own kind of monster: body colours, number of eyes, arms per side, and extras.
   const MONSTERS = {
@@ -270,6 +279,8 @@ const Art = (() => {
   }
 
   const DOOR_COLORS = [RED, "#3d8bff", "#3ccf5a", "#ffcc33"];
+  const PLANK = { on: ["#3ad6c4", "#13766b"], off: ["#ff9a3c", "#8a4500"] };   // "-" and "_" planks, by lever side
+  const PORTAL = { T: "#b46bff", V: "#33d6c8", W: "#ff6bb5" };
 
   function door(ctx, d) {
     const x = d.x * T, y = d.y * T, h = d.h * T, shown = h * (1 - d.slide);
@@ -284,6 +295,34 @@ const Art = (() => {
   function props(ctx, w, t) {
     const L = w.level;
     for (const d of w.doors) door(ctx, d);
+
+    for (const r of w.rocks) {                       // sinking rocks bob on the goo and shake before sinking
+      const shake = r.wobble > 0 ? Math.sin(t * 50) * 2.5 : 0, y = r.home + r.sink + Math.sin(t * 2 + r.x) * (r.sink ? 0 : 1.5);
+      box(ctx, r.x + 3 + shake, y, T - 6, T - 8, [14, 14, 8, 8], L.theme.rock, L.theme.rockDark, 3);
+      box(ctx, r.x + 6 + shake, y + 2, T - 12, 8, 4, L.theme.rockTop);
+      circle(ctx, r.x + 17 + shake, y + 24, 4, L.theme.rockDark);
+    }
+
+    for (const l of w.levers) {                      // the handle leans towards the planks it has put out
+      const x = (l.x + 0.5) * T, floor = (l.y + 1) * T, lean = w.lever ? 0.55 : -0.55;
+      path(ctx, null, () => { ctx.moveTo(x, floor - 12); ctx.lineTo(x + Math.sin(lean) * 34, floor - 12 - Math.cos(lean) * 34); }, BLACK, 6);
+      circle(ctx, x + Math.sin(lean) * 34, floor - 12 - Math.cos(lean) * 34, 7, (w.lever ? PLANK.on : PLANK.off)[0], BLACK, 2);
+      box(ctx, x - 20, floor - 14, 20, 14, [7, 0, 0, 7], PLANK.off[0], BLACK, 2);
+      box(ctx, x, floor - 14, 20, 14, [0, 7, 7, 0], PLANK.on[0], BLACK, 2);
+    }
+
+    for (const p of L.portals) {                     // teleporter pads: a glowing ring with sparkles rising
+      const x = (p.x + 0.5) * T, floor = (p.y + 1) * T, color = PORTAL[p.id];
+      ctx.globalAlpha = 0.25;
+      path(ctx, color, () => ctx.ellipse(x, floor - 40, 20, 40, 0, 0, Math.PI * 2));
+      ctx.globalAlpha = 1;
+      for (let i = 0; i < 4; i++) {
+        const k = (t * 0.8 + i / 4) % 1;
+        circle(ctx, x + Math.sin(t * 3 + i * 2) * 12, floor - 8 - k * 70, 3 * (1 - k) + 1, "#fff");
+      }
+      path(ctx, STEEL, () => ctx.ellipse(x, floor - 5, 22, 7, 0, 0, Math.PI * 2), BLACK, 2);
+      path(ctx, color, () => ctx.ellipse(x, floor - 8, 18, 5, 0, 0, Math.PI * 2), "#fff", 2);
+    }
 
     for (const b of w.buttons) {
       const color = DOOR_COLORS[L.doors.find(d => d.opener === b.id).n - 1];
@@ -319,7 +358,9 @@ const Art = (() => {
     for (const i of w.items) {
       if (i.taken) continue;
       const x = (i.x + 0.5) * T, y = (i.y + 0.5) * T + Math.sin(t * 3 + i.x) * 4;
-      if (i.type === "star") COLLECT[w.level.collect].draw(ctx, x, y, 15); else ITEMS[i.type](ctx, x, y);
+      if (i.type === "star") COLLECT[w.level.collect].draw(ctx, x, y, 15);
+      else if (i.type === "key") key(ctx, x, y, DOOR_COLORS[i.door - 1]);
+      else ITEMS[i.type](ctx, x, y);
     }
   }
 
@@ -343,5 +384,5 @@ const Art = (() => {
     for (let i = 0; i < total; i++) circle(ctx, x + (i - (total - 1) / 2) * 16, y - 58, 6, i < ready ? "#6bff7a" : "#55556a", BLACK, 2);
   }
 
-  return { background, tiles, props, items, spaceman, rocket, part, key, box, COLLECT };
+  return { background, tiles, props, items, spaceman, rocket, part, key, box, COLLECT, DOOR_COLORS };
 })();

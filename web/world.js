@@ -11,6 +11,7 @@ const World = (() => {
   const NUDGE = 450, NUDGE_FADE = 6, NUDGE_HOP = 220;  // an alien's friendly shove: about 1.5 tiles
   const ICE_GRIP = 800, ICE_SLIDE = 350;          // speed gained / lost per second on ice
   const PAD = 1040, DRAFT = 230, DRAFT_RESPONSE = 4;   // bounce pad launch, updraft climb speed
+  const ROCK_WOBBLE = 0.6, ROCK_SINK = 18, ROCK_RISE = 40;  // a sinking rock: wait (s), then px/s down and up
 
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
@@ -30,8 +31,10 @@ const World = (() => {
       flags: level.flags.map(f => ({ ...f, raised: false })),
       aliens: level.aliens.map((a, n) => ({ x: a.min * T, min: a.min * T, max: a.max * T, y: (a.y + 1) * T - 32,
         w: 36, h: 32, dir: n % 2 ? -1 : 1, waving: false })),
+      rocks: level.rocks.map(r => ({ x: r.x * T, home: r.y * T, sink: 0, wobble: 0, stood: false, was: r.y * T })),
+      levers: level.levers.map(l => ({ ...l, inside: false })), lever: false, warped: null,
       boxDone: false, parts: 0, stars: 0, totalStars: level.items.filter(i => i.type === "star").length,
-      hasKey: false, gravity: GRAVITY * level.gravity, pad: PAD * Math.sqrt(level.gravity), maxFall: MAX_FALL * Math.sqrt(level.gravity),
+      keys: new Set(), gravity: GRAVITY * level.gravity, pad: PAD * Math.sqrt(level.gravity), maxFall: MAX_FALL * Math.sqrt(level.gravity),
     };
   }
 
@@ -43,7 +46,7 @@ const World = (() => {
   function solidTile(w, tx, ty, axis, d, wasAbove) {
     const c = tile(w, tx, ty);
     if (c === "#" || c === "i" || c === "^") return true;
-    if (c === "=") return axis === "y" && d > 0 && wasAbove;
+    if (c === "=" || c === (w.lever ? "-" : "_")) return axis === "y" && d > 0 && wasAbove;
     return w.doors.some(door => !door.open && door.x === tx && ty >= door.y && ty < door.y + door.h);
   }
   // Move a body along one axis; stop flush against solid tiles. Returns true if blocked.
@@ -121,6 +124,12 @@ const World = (() => {
       else p.y = box.y + box.h;
       p.vy = 0;
     }
+    for (const r of w.rocks) {
+      const top = r.home + r.sink;
+      // land on it, or ride it down as it sinks
+      if (p.vy < 0 || p.x >= r.x + T || p.x + p.w <= r.x || feet > r.was + 1 || p.y + p.h < top - 4) continue;
+      p.y = top - p.h; p.vy = 0; landed = true; r.stood = true;
+    }
     if (landed && tile(w, Math.floor((p.x + p.w / 2) / T), Math.floor((p.y + p.h + 1) / T)) === "^") {
       p.vy = -w.pad; landed = false; p.airTime = 0; w.events.push("bounce");
     }
@@ -140,6 +149,16 @@ const World = (() => {
     b.stuck = walled ? b.stuck + dt : 0;
     if (b.stuck > 1 && !overlap(w.player, { ...b.home, w: b.w, h: b.h })) {
       Object.assign(b, b.home); b.stuck = 0; w.events.push("poof");
+    }
+  }
+
+  // A rock wobbles while stood on, then sinks slowly into the goo; left alone, it floats back up.
+  function moveRocks(w, dt) {
+    for (const r of w.rocks) {
+      r.was = r.home + r.sink;
+      r.wobble = r.stood ? r.wobble + dt : 0;
+      r.sink = r.wobble > ROCK_WOBBLE ? Math.min(T, r.sink + ROCK_SINK * dt) : Math.max(0, r.sink - (r.stood ? 0 : ROCK_RISE * dt));
+      r.stood = false;
     }
   }
 
@@ -177,7 +196,7 @@ const World = (() => {
       item.taken = true;
       if (item.type === "star") w.stars++;
       if (item.type === "part") w.parts++;
-      if (item.type === "key") w.hasKey = true;
+      if (item.type === "key") w.keys.add(item.door);
       if (item.type === "fuel") { p.maxFuel += FUEL_BONUS; p.fuel = p.maxFuel; }
       w.events.push(item.type);
     }
@@ -195,8 +214,23 @@ const World = (() => {
 
     for (const d of w.doors) {
       const near = Math.abs(cx - (d.x * T + T / 2)) < 80 && Math.abs(p.y + p.h / 2 - (d.y + d.h / 2) * T) < 3 * T;
-      if (d.opener === "key" && w.hasKey && near) openDoors(w, "key");
+      if (d.opener === "key" && !d.open && w.keys.has(d.n) && near) { d.open = true; w.events.push("door"); }
     }
+
+    // walking into a lever flips it; it flips again only after stepping away
+    for (const l of w.levers) {
+      const inside = Math.abs(cx - (l.x + 0.5) * T) < 18 && Math.abs(p.y + p.h - (l.y + 1) * T) < T;
+      if (inside && !l.inside) { w.lever = !w.lever; w.events.push("lever"); }
+      l.inside = inside;
+    }
+
+    // standing on a teleporter pad takes you to its partner; step off before it works again
+    const onPad = p.grounded && L.portals.find(t => Math.abs(cx - (t.x + 0.5) * T) < 16 && Math.abs(p.y + p.h - (t.y + 1) * T) < 2);
+    if (onPad && onPad !== w.warped) {
+      const to = onPad.to;
+      Object.assign(p, { x: (to.x + 0.5) * T - p.w / 2, y: (to.y + 1) * T - p.h, vx: 0, vy: 0, run: 0, nudge: 0 });
+      w.warped = to; w.events.push("warp");
+    } else if (!onPad) w.warped = null;
 
     for (const f of w.flags) {
       if (f.raised || Math.abs(cx - (f.x * T + T / 2)) > 30 || !p.grounded || Math.abs(p.y + p.h - (f.y + 1) * T) > 8) continue;
@@ -225,6 +259,7 @@ const World = (() => {
     if (w.won) return;
     w.time += dt;
     moveBox(w, dt);
+    moveRocks(w, dt);
     movePlayer(w, input, dt);
     interact(w, dt);
   }
